@@ -186,8 +186,8 @@ export const AUTOMATIONS: Record<string, AutomationDef> = {
       // Runs with the authority of the owner who enabled it; still subject to the normal finance checks.
       if (!rule.updated_by) throw new Error("No authorising owner recorded for this automation.");
       const inv = await generateInvoice(db, rule.updated_by, ev.data!.project_id, { milestoneIds: [ev.entityId], idempotencyKey: `auto:${ev.key}` });
-      await db.system((tx) => notify(tx, orgId, { kind: "automation_draft_invoice", title: `Draft invoice prepared for “${ev.data!.label}” — review before issuing`, entity: "invoices", entityId: (inv as Row).id, urgency: 2, link: `/invoices/${(inv as Row).id}`, dedupeKey: `auto:${ev.key}` }));
-      return { invoiceId: (inv as Row).id, status: "draft" };
+      await db.system((tx) => notify(tx, orgId, { kind: "automation_draft_invoice", title: `Draft invoice prepared for “${ev.data!.label}” — review before issuing`, entity: "invoices", entityId: inv.invoiceId, urgency: 2, link: `/invoices/${inv.invoiceId}`, dedupeKey: `auto:${ev.key}` }));
+      return { invoiceId: inv.invoiceId, status: "draft" };
     },
   },
   purchase_order_followup: {

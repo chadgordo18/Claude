@@ -110,8 +110,11 @@ describe("Automations (owner-enabled, internal only)", () => {
     const again = await runAutomations(db, { orgId: s.orgId });
     expect(again.succeeded).toBe(0);
     expect(await q("SELECT id FROM invoices WHERE project_id = $1", [s.projectId])).toHaveLength(ms.length);
-    const runs = await q("SELECT status FROM automation_runs WHERE org_id = $1 AND rule = 'milestone_draft_invoice'", [s.orgId]);
-    expect(runs.every((r) => r.status === "succeeded")).toBe(true);
+    const runs = await q("SELECT status, result FROM automation_runs WHERE org_id = $1 AND rule = 'milestone_draft_invoice'", [s.orgId]);
+    expect(runs.every((r) => r.status === "succeeded" && /^[0-9a-f-]{36}$/.test(r.result.invoiceId))).toBe(true);
+    const notes = await q("SELECT link FROM notifications WHERE org_id = $1 AND kind = 'automation_draft_invoice'", [s.orgId]);
+    expect(notes).toHaveLength(ms.length);
+    expect(notes.every((n) => /^\/invoices\/[0-9a-f-]{36}$/.test(n.link))).toBe(true);
     await setAutomation(db, U.owner.id, "milestone_draft_invoice", { enabled: false });
   });
 });

@@ -14,7 +14,11 @@ ALTER TABLE public.pricing_settings
   ADD COLUMN invoice_due_days int NOT NULL DEFAULT 30 CHECK (invoice_due_days BETWEEN 0 AND 120),
   -- Budget warnings at these shares of approved hours (ppm).
   ADD COLUMN budget_thresholds_ppm int[] NOT NULL DEFAULT '{750000,900000,1000000}',
-  ADD COLUMN receipt_required_over_cents bigint NOT NULL DEFAULT 7500;
+  ADD COLUMN receipt_required_over_cents bigint NOT NULL DEFAULT 7500,
+  -- The service-agreement template carries a "legal review required" watermark until the owner records
+  -- that counsel has reviewed the terms.
+  ADD COLUMN agreement_reviewed_by text NOT NULL DEFAULT '',
+  ADD COLUMN agreement_reviewed_on date;
 
 /* ───────────── Approved scope extensions ───────────── */
 

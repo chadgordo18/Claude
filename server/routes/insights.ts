@@ -2,6 +2,7 @@
 import type { Db } from "../db";
 import { unprocessable } from "../errors";
 import { FileResponse, type Ctx, type Router } from "../http";
+import * as docs from "../documents";
 import * as ins from "../insights";
 import * as intel from "../intelligence";
 import { idParam, userOf } from "./operations";
@@ -14,7 +15,27 @@ const isoQ = (c: Ctx, k: string, fallback: string) => {
 const yearStart = () => `${new Date().getUTCFullYear()}-01-01`;
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
+const pdf = (c: Ctx, out: docs.RenderedPdf) => new FileResponse(out.bytes, "application/pdf", out.filename, c.query.get("download") === "1");
+const UUIDS = /^[0-9a-f-]{36}(,[0-9a-f-]{36})*$/i;
+
 export function registerInsights(r: Router, db: Db) {
+  /* Documents (PDF) */
+  r.get("/api/invoices/:id/pdf", async (c) => pdf(c, await docs.invoicePdf(db, userOf(c), idParam(c))));
+  r.get("/api/change-orders/:id/pdf", async (c) => pdf(c, await docs.changeOrderPdf(db, userOf(c), idParam(c))));
+  r.get("/api/projects/:id/furniture-approval/pdf", async (c) => {
+    const ids = c.query.get("ids");
+    if (ids && !UUIDS.test(ids)) throw unprocessable("Invalid selection ids.");
+    return pdf(c, await docs.furnitureApprovalPdf(db, userOf(c), idParam(c), ids ? ids.split(",") : null));
+  });
+  r.get("/api/purchase-orders/:id/pdf", async (c) => pdf(c, await docs.purchaseOrderPdf(db, userOf(c), idParam(c))));
+  r.get("/api/payments/:id/receipt/pdf", async (c) => pdf(c, await docs.receiptPdf(db, userOf(c), idParam(c))));
+  r.get("/api/clients/:id/statement/pdf", async (c) => pdf(c, await docs.statementPdf(db, userOf(c), idParam(c), c.query.get("month") || todayIso().slice(0, 7))));
+  r.get("/api/projects/:id/profitability/pdf", async (c) => pdf(c, await docs.profitabilityPdf(db, userOf(c), idParam(c))));
+  r.get("/api/projects/:id/reconciliation/pdf", async (c) => pdf(c, await docs.reconciliationPdf(db, userOf(c), idParam(c))));
+  r.get("/api/estimate-versions/:id/agreement/pdf", async (c) => pdf(c, await docs.agreementPdf(db, userOf(c), idParam(c))));
+  r.get("/api/fabrication/:id/pdf", async (c) => pdf(c, await docs.fabricationPdf(db, userOf(c), idParam(c))));
+  r.put("/api/settings/agreement-review", async (c) => docs.setAgreementReview(db, userOf(c), await c.body()));
+
   /* Team & Contractors */
   r.get("/api/team", (c) => ins.listTeam(db, userOf(c)));
   r.post("/api/team", async (c) => ins.saveTeamMember(db, userOf(c), null, await c.body()));
