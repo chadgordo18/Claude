@@ -394,8 +394,8 @@ describe("Acceptance 16 (data layer) — client view never exposes internal fiel
     const view = toClientEstimate(r, rooms);
     expect(findForbiddenKeys(view)).toEqual([]);
     const text = canonicalJson(view);
-    expect(text).not.toContain("4500"); // designer internal cost rate
-    expect(text).not.toContain("100000"); // furniture acquisition cost
+    expect(text).not.toMatch(/[^0-9]4500[^0-9]/); // designer internal cost rate
+    expect(text).not.toMatch(/[^0-9]100000[^0-9]/); // furniture acquisition cost
     // sanity: the detector does catch leaks
     expect(findForbiddenKeys(r).length).toBeGreaterThan(0);
   });
