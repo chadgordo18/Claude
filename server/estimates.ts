@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { toClientEstimate, type ClientEstimate } from "../src/domain/clientView";
 import { computeEstimate, computeScenarios, hasBlockingIssues, type Catalog } from "../src/domain/estimate";
-import { draftInputsSchema, type DraftInputs } from "../src/domain/schemas";
+import { discountSchema, draftInputsSchema, type DraftInputs } from "../src/domain/schemas";
 import { canonicalJson, makeSnapshot, sha256Hex, type EstimateSnapshot } from "../src/domain/snapshot";
 import type { EstimateInputs, EstimateResult, Room } from "../src/domain/types";
 import { DEFAULT_MILESTONES } from "../src/seed/catalog";
@@ -286,15 +286,55 @@ export async function getVersion(db: Db, userId: string, versionId: string) {
   });
 }
 
-export async function saveDraft(db: Db, userId: string, versionId: string, body: unknown) {
-  const draft = parseDraft(body);
+/**
+ * Staff without cost access receive drafts with cost fields removed. When they save,
+ * existing costs are restored from the stored draft (by line id) and any cost they
+ * send is ignored, so they can neither erase nor set confidential costs.
+ */
+export function restoreCosts(body: unknown, stored: DraftInputs): unknown {
+  if (!body || typeof body !== "object" || !Array.isArray((body as { customLines?: unknown }).customLines)) return body;
+  const prev = new Map(stored.customLines.map((l) => [l.id, l]));
+  const b = body as { customLines: Record<string, unknown>[] };
+  return {
+    ...b,
+    customLines: b.customLines.map((l) => {
+      const old = prev.get(String(l?.id));
+      const { unitCostCents: _c, markupPpm: _m, ...rest } = l ?? {};
+      return { ...rest, unitCostCents: old?.unitCostCents ?? 0, ...(old?.markupPpm !== undefined ? { markupPpm: old.markupPpm } : {}) };
+    }),
+  };
+}
+
+/** `trusted` is for server-internal copies (duplicate) whose costs came from the database, never from a request. */
+export async function saveDraft(db: Db, userId: string, versionId: string, body: unknown, opts: { trusted?: boolean } = {}) {
   return db.system(async (tx) => {
     const v = await loadVersion(tx, versionId, true);
     const m = await requireStaff(tx, userId, v.org_id);
+    const draft = parseDraft(m.canSeeCosts || opts.trusted ? body : restoreCosts(body, v.inputs as DraftInputs));
     if (v.status !== "draft") throw conflict(`Version ${v.version_number} is ${v.status} and cannot be edited. Create a revision.`);
     const c = await computeDraft(tx, v.org_id, v.project_id, v.rate_card_version_id, draft);
     await persistComputation(tx, v, draft, c);
     const out = { result: c.result, scenarios: computeScenarios(c.inputs, c.catalog) };
+    return m.canSeeCosts ? out : stripCosts(out);
+  });
+}
+
+/**
+ * Negotiation simulator: the exact totals the draft would have with one extra discount.
+ * Read-only — nothing is persisted — and cost fields are removed for staff without cost access.
+ */
+export async function simulateDiscount(db: Db, userId: string, versionId: string, body: unknown) {
+  const discount = discountSchema.parse(body);
+  return db.system(async (tx) => {
+    const v = await loadVersion(tx, versionId);
+    const m = await requireStaff(tx, userId, v.org_id);
+    const draft = v.inputs as DraftInputs;
+    const c = await computeDraft(tx, v.org_id, v.project_id, v.rate_card_version_id, { ...draft, discounts: [...draft.discounts, discount] });
+    const out = {
+      totals: c.result.totals,
+      requiresOwnerApproval: c.result.requiresOwnerApproval,
+      discountIssues: c.result.issues.filter((i) => i.code.startsWith("DISCOUNT_") || i.code === "BELOW_TARGET_MARGIN"),
+    };
     return m.canSeeCosts ? out : stripCosts(out);
   });
 }
@@ -608,7 +648,7 @@ export async function duplicateEstimate(db: Db, userId: string, estimateId: stri
   });
   const created = await createEstimate(db, userId, { projectId: targetProjectId, title: `${source.title} (copy)` });
   const draft = remapIds(source.inputs as DraftInputs);
-  await saveDraft(db, userId, created.versionId, draft);
+  await saveDraft(db, userId, created.versionId, draft, { trusted: true });
   return created;
 }
 

@@ -68,6 +68,23 @@ describe("Acceptance 16 — isolation between organizations, clients and roles",
     expect(owner.result.totals.services.marginPpm).not.toBeNull();
   });
 
+  it("a designer saving a cost-stripped draft neither erases nor sets confidential costs", async () => {
+    const before = await getVersion(db, U.owner.id, seeded.versionId);
+    const seen = await getVersion(db, U.designer.id, seeded.versionId);
+    const marked = before.inputs.customLines.find((l) => l.markupPpm);
+    expect(marked).toBeDefined();
+    expect(seen.inputs.customLines.every((l) => !("unitCostCents" in l))).toBe(true);
+    // The designer tries to set a cost on one line and sends the others stripped.
+    const tampered = {
+      ...seen.inputs,
+      customLines: seen.inputs.customLines.map((l, i) => (i === 0 ? { ...l, unitCostCents: 1, markupPpm: 9_000_000 } : l)),
+    };
+    await saveDraft(db, U.designer.id, seeded.versionId, tampered);
+    const after = await getVersion(db, U.owner.id, seeded.versionId);
+    expect(after.inputs.customLines.map((l) => [l.unitCostCents, l.markupPpm])).toEqual(before.inputs.customLines.map((l) => [l.unitCostCents, l.markupPpm]));
+    expect(after.result.totals.contractCents).toBe(before.result.totals.contractCents);
+  });
+
   it("a designer cannot write rates or approve below-threshold pricing", async () => {
     await expectDbError(
       db.asUser(U.designer.id, (tx) => tx.query("UPDATE rate_card_roles SET client_rate_cents = 1")).then(async () => {

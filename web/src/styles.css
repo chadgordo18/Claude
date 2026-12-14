@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ivory: #f7f3ea;
+  --color-paper: #fbf9f4;
+  --color-forest: #1f3a2e;
+  --color-forest-2: #2e4d3f;
+  --color-ink-2: #52615a;
+  --color-sage: #8fa58c;
+  --color-sage-2: #b9c7b4;
+  --color-sage-light: #e3e8de;
+  --color-alert: #9e3829;
+  --color-amber: #9a6a12;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-sans: ui-sans-serif, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+html,
+body {
+  background: var(--color-ivory);
+  color: var(--color-forest);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.field {
+  @apply w-full rounded-md border border-sage-2 bg-paper px-2.5 py-1.5 text-sm text-forest outline-none transition focus:border-forest focus:ring-2 focus:ring-sage-light disabled:opacity-60;
+}
+.field-sm {
+  @apply rounded border border-sage-2 bg-paper px-1.5 py-1 text-[13px] text-forest outline-none focus:border-forest focus:ring-2 focus:ring-sage-light disabled:opacity-60;
+}
+.label {
+  @apply mb-1 block text-[11px] font-semibold tracking-wider text-sage uppercase;
+}
+.btn {
+  @apply inline-flex items-center gap-1.5 rounded-md border border-sage-2 bg-paper px-3 py-1.5 text-sm font-medium text-forest transition hover:border-forest disabled:cursor-not-allowed disabled:opacity-50;
+}
+.btn-primary {
+  @apply inline-flex items-center gap-1.5 rounded-md border border-forest bg-forest px-3 py-1.5 text-sm font-medium text-ivory transition hover:bg-forest-2 disabled:cursor-not-allowed disabled:opacity-50;
+}
+.btn-ghost {
+  @apply inline-flex items-center gap-1 rounded px-1.5 py-1 text-[13px] text-ink-2 hover:bg-sage-light hover:text-forest disabled:opacity-40;
+}
+.card {
+  @apply rounded-xl border border-sage-light bg-paper;
+}
+.h-serif {
+  font-family: var(--font-serif);
+}
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-forest);
+  outline-offset: 2px;
+}

@@ -28,6 +28,7 @@ import {
   rejectVersion,
   reviseEstimate,
   saveDraft,
+  simulateDiscount,
   staffRecordAcceptance,
   submitVersion,
   withdrawVersion,
@@ -335,6 +336,7 @@ export function buildApi(db: Db, opts: { sandbox: boolean }) {
     const b = z.object({ note: z.string().max(1000) }).parse(await c.body());
     return ownerApprove(db, user(c), uuidParam(c.params.id), b.note);
   });
+  r.post("/api/versions/:id/simulate", async (c) => simulateDiscount(db, user(c), uuidParam(c.params.id), await c.body()));
   r.post("/api/versions/:id/submit", (c) => submitVersion(db, user(c), uuidParam(c.params.id)));
   r.post("/api/versions/:id/share-link", (c) => newAccessLink(db, user(c), uuidParam(c.params.id)));
   r.post("/api/versions/:id/withdraw", (c) => withdrawVersion(db, user(c), uuidParam(c.params.id)));
