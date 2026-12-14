@@ -43,6 +43,7 @@ export const DEFAULT_MILESTONES: Milestone[] = [
   { id: "ms-deposit", label: "Professional services deposit", basis: "services", sharePpm: 400_000, trigger: "On signed agreement" },
   { id: "ms-concept", label: "Concept approval", basis: "services", sharePpm: 300_000, trigger: "On client approval of concept" },
   { id: "ms-final", label: "Final deliverables", basis: "services", sharePpm: 300_000, trigger: "On delivery of final documents" },
+  { id: "ms-goods", label: "Furniture purchase authorization", basis: "goods", sharePpm: 1_000_000, trigger: "On written approval of each furniture selection, before ordering" },
 ];
 
 interface SvcOpts {

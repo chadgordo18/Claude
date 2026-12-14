@@ -59,13 +59,18 @@ export function repeatRoom(
   selections: ServiceSelection[],
   n: number,
   id: IdGen = randomId,
+  allRooms: Room[] = [],
 ): { room: Room; selections: ServiceSelection[] } {
+  const sourceId = original.repeatOfRoomId ?? original.id;
+  const source = allRooms.find((r) => r.id === sourceId) ?? original;
+  const copyNumber = allRooms.filter((r) => r.repeatOfRoomId === sourceId).length + 2;
+  const base = source.name.replace(/ \d+$/, "");
   const room: Room = {
     ...original,
     id: id(),
     code: `R${String(n).padStart(2, "0")}`,
-    name: original.name.replace(/( \d+)?$/, ` ${n}`),
-    repeatOfRoomId: original.repeatOfRoomId ?? original.id,
+    name: `${base} ${copyNumber}`,
+    repeatOfRoomId: sourceId,
   };
   return {
     room,

@@ -39,6 +39,7 @@ async function enterUser(tx: Tx, userId: string) {
 /** Embedded Postgres (PGlite). Zero-install sandbox; data persisted to a directory. */
 export async function openPglite(dataDir?: string): Promise<Db> {
   const { PGlite } = await import("@electric-sql/pglite");
+  if (dataDir) fs.mkdirSync(dataDir, { recursive: true });
   const pg = dataDir ? new PGlite(dataDir) : new PGlite();
   await pg.waitReady;
   const wrap = (t: { query: (s: string, p?: unknown[]) => Promise<{ rows: unknown[] }> }): Tx => ({

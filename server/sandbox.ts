@@ -95,7 +95,7 @@ export async function seedSandbox(db: Db, opts: { sampleProject?: boolean } = {}
   const k1 = add("ketamine");
   k1.name = "Ketamine treatment room 1";
   for (let i = 0; i < 2; i++) {
-    const rep = repeatRoom(k1, draft.selections, n++, uuid);
+    const rep = repeatRoom(k1, draft.selections, n++, uuid, draft.rooms);
     draft.rooms.push(rep.room);
     draft.selections.push(...rep.selections);
   }
