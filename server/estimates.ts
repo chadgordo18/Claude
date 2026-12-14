@@ -424,10 +424,6 @@ export async function draftDocument(db: Db, userId: string, versionId: string) {
   });
 }
 
-function newToken() {
-  const token = crypto.randomBytes(32).toString("base64url");
-  return { token, hash: crypto.createHash("sha256").update(token, "utf8").digest("hex") };
-}
 
 export async function submitVersion(db: Db, userId: string, versionId: string) {
   return db.system(async (tx) => {
@@ -462,29 +458,7 @@ export async function submitVersion(db: Db, userId: string, versionId: string) {
     );
     const [p] = await tx.query("SELECT client_id, status FROM projects WHERE id = $1", [v.project_id]);
     if (p!.status === "intake" || p!.status === "estimating") await tx.query("UPDATE projects SET status = 'proposed' WHERE id = $1", [v.project_id]);
-    const { token, hash: tokenHash } = newToken();
-    await tx.query(
-      `INSERT INTO client_access_links (org_id, client_id, project_id, estimate_version_id, token_sha256, scope, expires_at, created_by)
-       VALUES ($1, $2, $3, $4, $5, 'proposal', ($6::date + 30), $7)`,
-      [v.org_id, p!.client_id, v.project_id, v.id, tokenHash, validUntil, userId],
-    );
-    return { snapshotSha256: hash, validUntil, portalToken: token };
-  });
-}
-
-export async function newAccessLink(db: Db, userId: string, versionId: string) {
-  return db.system(async (tx) => {
-    const v = await loadVersion(tx, versionId);
-    await requireStaff(tx, userId, v.org_id);
-    if (v.status === "draft") throw conflict("Issue the proposal before sharing it.");
-    const [p] = await tx.query("SELECT client_id FROM projects WHERE id = $1", [v.project_id]);
-    const { token, hash } = newToken();
-    await tx.query(
-      `INSERT INTO client_access_links (org_id, client_id, project_id, estimate_version_id, token_sha256, scope, expires_at, created_by)
-       VALUES ($1, $2, $3, $4, $5, 'proposal', now() + interval '60 days', $6)`,
-      [v.org_id, p!.client_id, v.project_id, v.id, hash, userId],
-    );
-    return { portalToken: token };
+    return { snapshotSha256: hash, validUntil };
   });
 }
 
@@ -495,7 +469,7 @@ export interface AcceptanceActor {
   ip: string | null;
   userAgent: string | null;
   note: string;
-  via: "staff_recorded" | "client_portal";
+  via: "staff_recorded";
 }
 
 /** Accepts a submitted version: immutable record, locked rates, approved rooms and contract lines. */
@@ -566,10 +540,10 @@ export async function staffRecordAcceptance(db: Db, userId: string, versionId: s
   });
 }
 
-export async function rejectVersion(db: Db, userId: string | null, versionId: string, actor: { name: string; email: string; note: string; ip: string | null; userAgent: string | null }) {
+export async function rejectVersion(db: Db, userId: string, versionId: string, actor: { name: string; email: string; note: string; ip: string | null; userAgent: string | null }) {
   return db.system(async (tx) => {
     const v = await loadVersion(tx, versionId, true);
-    if (userId) await requireStaff(tx, userId, v.org_id);
+    await requireStaff(tx, userId, v.org_id);
     if (v.status !== "submitted") throw conflict(`This proposal is ${v.status}.`);
     const [s] = await tx.query("SELECT sha256 FROM document_snapshots WHERE id = $1", [v.snapshot_id]);
     await tx.query(
@@ -588,7 +562,6 @@ export async function withdrawVersion(db: Db, userId: string, versionId: string)
     await requireStaff(tx, userId, v.org_id);
     if (v.status !== "submitted") throw conflict(`Only issued proposals can be withdrawn; this one is ${v.status}.`);
     await tx.query("UPDATE estimate_versions SET status = 'withdrawn', decided_at = now() WHERE id = $1", [v.id]);
-    await tx.query("UPDATE client_access_links SET revoked_at = now() WHERE estimate_version_id = $1 AND revoked_at IS NULL", [v.id]);
     return { ok: true };
   });
 }
@@ -667,24 +640,4 @@ export function remapIds(d: DraftInputs): DraftInputs {
     customLines: d.customLines.map((c) => ({ ...c, id: id(c.id), roomId: ref(c.roomId) })),
     discounts: d.discounts.map((x) => ({ ...x, id: id(x.id), targetId: x.scope === "project" ? null : ref(x.targetId) })),
   };
-}
-
-/* ───────────── Client portal ───────────── */
-
-export async function portalLoad(db: Db, token: string) {
-  if (!/^[A-Za-z0-9_-]{40,64}$/.test(token)) throw notFound("This link is not valid.");
-  const data = await db.asAnon(async (tx) => (await tx.query("SELECT ow_portal_estimate($1) AS data", [token]))[0]?.data);
-  if (!data) throw notFound("This link is not valid or has expired.");
-  return data as { versionId: string; versionNumber: number; status: string; validUntil: string | null; estimate: ProposalDocument; sha256: string };
-}
-
-export async function portalRespond(
-  db: Db,
-  token: string,
-  decision: "accept" | "reject",
-  actor: { name: string; email: string; note: string; ip: string | null; userAgent: string | null },
-) {
-  const data = await portalLoad(db, token);
-  if (decision === "reject") return rejectVersion(db, null, data.versionId, actor);
-  return db.system((tx) => acceptVersion(tx, data.versionId, { ...actor, userId: null, via: "client_portal" }));
 }

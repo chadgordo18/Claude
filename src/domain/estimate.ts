@@ -1,3 +1,4 @@
+import { billingSourceOf } from "./billingRules";
 import { suggestHours } from "./hours";
 import {
   allocate,
@@ -649,11 +650,17 @@ export function computeEstimate(inputs: EstimateInputs, catalog: Catalog, opts: 
     discountHeadroomCents: Math.max(0, services.revenueCents - targetPriceCents),
   };
 
-  const servicesBillable = sum(lines.filter((l) => l.bucket === "services").map((l) => l.netCents + l.taxCents));
-  const goodsBillable = sum(lines.filter((l) => l.bucket === "goods").map((l) => l.netCents + l.taxCents));
+  // The schedule covers pre-tax amounts of schedule-billed lines only; tax is added per invoice.
+  // Time-billed, retainer and pass-through lines are invoiced from their own sources, never twice.
+  const scheduled = lines.filter((l) => billingSourceOf(l.method, l.bucket) === "schedule");
+  const servicesBillable = sum(scheduled.filter((l) => l.bucket === "services").map((l) => l.netCents));
+  const goodsBillable = sum(scheduled.filter((l) => l.bucket === "goods").map((l) => l.netCents));
   const schedule = buildSchedule(inputs, servicesBillable, goodsBillable, issues);
   if (totals.reimbursableCents || totals.allowanceCents) {
     issues.push({ level: "info", code: "PASS_THROUGH_BILLED_AS_USED", message: "Reimbursables and allowances are billed as incurred/used, outside the payment schedule." });
+  }
+  if (lines.some((l) => billingSourceOf(l.method, l.bucket) === "time" || billingSourceOf(l.method, l.bucket) === "retainer")) {
+    issues.push({ level: "info", code: "TIME_BILLED_OUTSIDE_SCHEDULE", message: "Actual-hourly and capped-hourly work is invoiced from approved time, and retainers monthly — outside the payment schedule." });
   }
 
   if (services.revenueCents > 0 && services.marginPpm !== null) {

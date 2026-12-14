@@ -6,8 +6,7 @@ import {
   applyCurrentRates,
   getVersion,
   ownerApprove,
-  portalLoad,
-  portalRespond,
+  staffRecordAcceptance,
   reviseEstimate,
   saveDraft,
   submitVersion,
@@ -100,7 +99,6 @@ describe("Acceptance 16 — isolation between organizations, clients and roles",
 
 describe("Proposal lifecycle, immutability and audit", () => {
   let draft: DraftInputs;
-  let token: string;
 
   it("blocks issuing while a manual adjustment lacks owner approval", async () => {
     draft = (await getVersion(db, U.owner.id, seeded.versionId)).inputs;
@@ -118,10 +116,9 @@ describe("Proposal lifecycle, immutability and audit", () => {
     await ownerApprove(db, U.owner.id, seeded.versionId, "Re-approved after copy edit");
   });
 
-  it("issues the proposal with an immutable snapshot and a scoped client link", async () => {
+  it("issues the proposal with an immutable snapshot", async () => {
     const r = await submitVersion(db, U.designer.id, seeded.versionId);
     expect(r.snapshotSha256).toMatch(/^[0-9a-f]{64}$/);
-    token = r.portalToken;
     await expect(saveDraft(db, U.owner.id, seeded.versionId, draft)).rejects.toThrow(/submitted and cannot be edited/);
     await expectDbError(
       db.system((tx) => tx.query("UPDATE estimate_versions SET contract_cents = 1 WHERE id = $1", [seeded.versionId])),
@@ -131,17 +128,15 @@ describe("Proposal lifecycle, immutability and audit", () => {
     await expectDbError(db.system((tx) => tx.query("DELETE FROM document_snapshots")), /immutable/);
   });
 
-  it("the portal exposes only the client projection", async () => {
-    const p = await portalLoad(db, token);
-    expect(p.status).toBe("submitted");
-    expect(findForbiddenKeys(p)).toEqual([]);
-    expect(JSON.stringify(p)).not.toMatch(/laborCost|marginPpm|costRate|unitCostCents/);
-    await expect(portalLoad(db, token.slice(0, -2) + "xx")).rejects.toThrow(/not valid/);
+  it("there is no anonymous access path: anon can read no table and call no portal function", async () => {
+    await expect(db.asAnon((tx) => tx.query("SELECT * FROM estimate_versions"))).rejects.toThrow(/permission denied/);
+    const fns = await db.system((tx) => tx.query("SELECT proname FROM pg_proc WHERE proname LIKE 'ow_portal%'"));
+    expect(fns).toEqual([]);
   });
 
   it("Acceptance 15: acceptance locks the rate card version so a master change cannot alter the contract", async () => {
     const before = await db.system((tx) => tx.query("SELECT contract_cents FROM estimate_versions WHERE id = $1", [seeded.versionId]));
-    const res = (await portalRespond(db, token, "accept", { name: "Dana Rivera", email: "dana@example.invalid", note: "", ip: "127.0.0.1", userAgent: "vitest" })) as { snapshotSha256: string };
+    const res = await staffRecordAcceptance(db, U.owner.id, seeded.versionId, { name: "Dana Rivera", email: "dana@example.invalid", note: "Signed PDF received", ip: "127.0.0.1", userAgent: "vitest" });
     expect(res.snapshotSha256).toMatch(/^[0-9a-f]{64}$/);
     await expectDbError(db.system((tx) => tx.query("UPDATE rate_card_roles SET client_rate_cents = client_rate_cents + 1000")), /locked by an accepted contract/);
     const lines = await db.system((tx) => tx.query("SELECT sum(contract_cents)::bigint AS s, count(*)::int AS n FROM contract_lines WHERE estimate_version_id = $1", [seeded.versionId]));
@@ -151,7 +146,7 @@ describe("Proposal lifecycle, immutability and audit", () => {
     const acc = await db.system((tx) => tx.query("SELECT * FROM approval_records WHERE entity_id = $1 AND decision = 'accepted'", [seeded.versionId]));
     expect(acc[0]!.actor_name).toBe("Dana Rivera");
     expect(acc[0]!.snapshot_sha256).toBe(res.snapshotSha256);
-    await expect(portalRespond(db, token, "accept", { name: "X", email: "", note: "", ip: null, userAgent: null })).rejects.toThrow(/accepted and cannot be accepted/);
+    await expect(staffRecordAcceptance(db, U.owner.id, seeded.versionId, { name: "X", email: "", note: "", ip: null, userAgent: null })).rejects.toThrow(/accepted and cannot be accepted/);
   });
 
   it("a revision copies the accepted inputs and keeps the accepted rate card until explicitly changed", async () => {

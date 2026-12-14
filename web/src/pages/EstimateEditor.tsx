@@ -59,7 +59,7 @@ export function EstimateEditor({ versionId, session }: { versionId: string; sess
   const [future, setFuture] = useState<DraftInputs[]>([]);
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [modal, setModal] = useState<null | "submit" | "accept" | "reject" | "approve" | { link: string }>(null);
+  const [modal, setModal] = useState<null | "submit" | "accept" | "reject" | "approve">(null);
 
   const load = useCallback(async () => {
     try {
@@ -229,20 +229,9 @@ export function EstimateEditor({ versionId, session }: { versionId: string; sess
         {editable && <button className="btn-primary" onClick={() => setModal("submit")}>Issue proposal…</button>}
         {version.status === "submitted" && (
           <>
-            <button
-              className="btn"
-              onClick={() =>
-                act(async () => {
-                  const r = await api<{ portalToken: string }>(`/api/versions/${versionId}/share-link`, { body: {} });
-                  setModal({ link: portalUrl(r.portalToken) });
-                })
-              }
-            >
-              New client link
-            </button>
             {(m.isOwner || m.role === "design_manager") && <button className="btn-primary" onClick={() => setModal("accept")}>Record acceptance…</button>}
             <button className="btn" onClick={() => setModal("reject")}>Record decline…</button>
-            <button className="btn-ghost" onClick={() => act(async () => (await api(`/api/versions/${versionId}/withdraw`, { body: {} }), load()), "Proposal withdrawn; client links revoked")}>
+            <button className="btn-ghost" onClick={() => act(async () => (await api(`/api/versions/${versionId}/withdraw`, { body: {} }), load()), "Proposal withdrawn")}>
               Withdraw
             </button>
           </>
@@ -298,13 +287,13 @@ export function EstimateEditor({ versionId, session }: { versionId: string; sess
           onClose={() => setModal(null)}
           onSubmit={async () => {
             if (!(await flush())) throw new Error("The latest changes could not be saved.");
-            const r = await api<{ portalToken: string }>(`/api/versions/${versionId}/submit`, { body: {} });
+            await api(`/api/versions/${versionId}/submit`, { body: {} });
             await load();
-            setModal({ link: portalUrl(r.portalToken) });
+            setModal(null);
+            toast("Proposal issued and locked. Download the PDF to send it.");
           }}
         />
       )}
-      {typeof modal === "object" && modal && "link" in modal && <LinkModal link={modal.link} onClose={() => setModal(null)} />}
       {(modal === "accept" || modal === "reject") && (
         <DecisionModal
           kind={modal}
@@ -334,7 +323,6 @@ export function EstimateEditor({ versionId, session }: { versionId: string; sess
   );
 }
 
-const portalUrl = (token: string) => `${window.location.origin}${window.location.pathname}#/portal/${token}`;
 
 function SaveIndicator({ state }: { state: SaveState }) {
   const map: Record<SaveState, [string, string]> = {
@@ -1244,10 +1232,10 @@ function SubmitModal({ result, validDays, onClose, onSubmit }: { result: Estimat
     <Modal title="Issue proposal" onClose={onClose}>
       <div className="space-y-3 text-sm">
         <p>
-          Issuing freezes this revision as an immutable snapshot (with a SHA-256 fingerprint), sets it valid for {validDays} days and creates a secure client link. Any later change requires a new revision.
+          Issuing freezes this revision as an immutable snapshot (with a SHA-256 fingerprint), and sets it valid for {validDays} days. Send the PDF to the client and record their decision here. Any later change requires a new revision.
         </p>
         <p className="rounded-md bg-sage-light/60 p-2 text-xs">
-          Contract value {formatCents(result.totals.contractCents)} pre-tax · {formatCents(result.totals.totalWithTaxCents)} with estimated tax. Nothing is emailed — you share the link yourself.
+          Contract value {formatCents(result.totals.contractCents)} pre-tax · {formatCents(result.totals.totalWithTaxCents)} with estimated tax. Nothing is emailed automatically.
         </p>
         {errors.length > 0 && (
           <div className="rounded-md border border-alert p-2">
@@ -1264,22 +1252,6 @@ function SubmitModal({ result, validDays, onClose, onSubmit }: { result: Estimat
   );
 }
 
-function LinkModal({ link, onClose }: { link: string; onClose: () => void }) {
-  return (
-    <Modal title="Client link" onClose={onClose}>
-      <p className="mb-2 text-sm">Share this link with the client. It is shown only once — the server stores only a hash. Anyone with the link can view the proposal until it expires or is revoked.</p>
-      <div className="flex gap-2">
-        <input className="field num text-xs" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Client link" />
-        <button className="btn" onClick={() => navigator.clipboard.writeText(link).then(() => toast("Copied"), () => toast("Select and copy the link", "error"))}>Copy</button>
-      </div>
-      <div className="mt-3 flex justify-end gap-2">
-        <a className="btn" href={link} target="_blank" rel="noreferrer">Open client view</a>
-        <button className="btn-primary" onClick={onClose}>Done</button>
-      </div>
-    </Modal>
-  );
-}
-
 function DecisionModal({ kind, onClose, onSubmit }: { kind: "accept" | "reject"; onClose: () => void; onSubmit: (b: { name: string; email: string; note: string }) => Promise<void> }) {
   const [f, setF] = useState({ name: "", email: "", note: "" });
   const [busy, run] = useBusy();
@@ -1288,7 +1260,7 @@ function DecisionModal({ kind, onClose, onSubmit }: { kind: "accept" | "reject";
       <form className="space-y-3 text-sm" onSubmit={(e) => (e.preventDefault(), run(() => onSubmit(f)))}>
         <p className="text-ink-2">
           {kind === "accept"
-            ? "Use this when the client accepted outside the portal (e.g. a signed PDF). Acceptance locks the rate card, creates approved contract lines and activates the project."
+            ? "Record the client's acceptance (e.g. a signed proposal PDF or written email confirmation). Acceptance locks the rate card, creates approved contract lines and activates the project."
             : "Record that the client declined this revision. You can create a new revision afterwards."}
         </p>
         <label className="block"><span className="label">Client signer name *</span><input className="field" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>

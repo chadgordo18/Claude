@@ -21,10 +21,7 @@ import {
   duplicateEstimate,
   getVersion,
   membershipOf,
-  newAccessLink,
   ownerApprove,
-  portalLoad,
-  portalRespond,
   rejectVersion,
   reviseEstimate,
   saveDraft,
@@ -338,7 +335,6 @@ export function buildApi(db: Db, opts: { sandbox: boolean }) {
   });
   r.post("/api/versions/:id/simulate", async (c) => simulateDiscount(db, user(c), uuidParam(c.params.id), await c.body()));
   r.post("/api/versions/:id/submit", (c) => submitVersion(db, user(c), uuidParam(c.params.id)));
-  r.post("/api/versions/:id/share-link", (c) => newAccessLink(db, user(c), uuidParam(c.params.id)));
   r.post("/api/versions/:id/withdraw", (c) => withdrawVersion(db, user(c), uuidParam(c.params.id)));
   r.post("/api/versions/:id/apply-current-rates", (c) => applyCurrentRates(db, user(c), uuidParam(c.params.id)));
   r.post("/api/versions/:id/accept", async (c) => {
@@ -429,23 +425,6 @@ export function buildApi(db: Db, opts: { sandbox: boolean }) {
     return asUser(c, (tx) =>
       tx.query("SELECT id, entity, entity_id, action, reason, actor_user_id, created_at FROM audit_events ORDER BY id DESC LIMIT 200"),
     );
-  });
-
-  /* ───────── Client portal (token, no staff session) ───────── */
-
-  r.get("/api/portal/:token", async (c) => portalLoad(db, c.params.token ?? ""));
-  r.get("/api/portal/:token/pdf", async (c) => {
-    const p = await portalLoad(db, c.params.token ?? "");
-    const bytes = await renderProposalPdf({ ...p.estimate, status: p.status });
-    return new FileResponse(bytes, "application/pdf", `${p.estimate.number}-r${p.versionNumber}.pdf`, c.query.get("download") === "1");
-  });
-  r.post("/api/portal/:token/respond", async (c) => {
-    const b = z
-      .object({ decision: z.enum(["accept", "reject"]), name: z.string().min(1).max(200), email: z.string().email().max(200), note: z.string().max(1000).default(""), confirm: z.literal(true) })
-      .parse(await c.body());
-    const out = await portalRespond(db, c.params.token ?? "", b.decision, { name: b.name, email: b.email, note: b.note, ip: c.ip, userAgent: c.req.headers["user-agent"] ?? null });
-    if (!out) throw conflict("Could not record your response.");
-    return { ok: true, decision: b.decision };
   });
 
   return r;

@@ -4,7 +4,6 @@ import { ClientsPage } from "./pages/Clients";
 import { EstimateEditor } from "./pages/EstimateEditor";
 import { EstimatesPage } from "./pages/Estimates";
 import { OverviewPage } from "./pages/Overview";
-import { PortalPage } from "./pages/Portal";
 import { ProjectPage, ProjectsPage } from "./pages/Projects";
 import { ServiceLibraryPage } from "./pages/ServiceLibrary";
 import { SettingsPage } from "./pages/Settings";
@@ -44,12 +43,6 @@ export function App() {
     }
   }, [session.data]);
 
-  if (route[0] === "portal") return (
-    <>
-      <PortalPage token={route[1] ?? ""} />
-      <Toasts />
-    </>
-  );
   if (session.error) return <div className="p-8"><ErrorBanner error={session.error} retry={session.reload} /></div>;
   if (!session.data) return <div className="p-8"><Loading /></div>;
   const s = session.data;
