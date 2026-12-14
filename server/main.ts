@@ -5,6 +5,7 @@ import { buildApi } from "./api";
 import { migrate, openPglite, openPostgres, ROOT } from "./db";
 import { errorResponse, readBody, send, verifySupabaseJwt, type Ctx } from "./http";
 import { seedSandbox } from "./sandbox";
+import { runAutomations } from "./intelligence";
 import { localFileStore } from "./work";
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -76,6 +77,12 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => console.log(`Otherwell Studio OS API on http://localhost:${PORT}${SANDBOX ? " (SANDBOX MODE)" : ""}`));
+
+// Automations run hourly. Every rule is off until the owner turns it on, and no rule sends anything outside the studio.
+const runAutomationsSafely = () => runAutomations(db).catch((e) => console.error("automation run failed:", e instanceof Error ? e.message : e));
+const automationTimer = setInterval(runAutomationsSafely, 60 * 60 * 1000);
+automationTimer.unref();
+setTimeout(runAutomationsSafely, 30_000).unref();
 process.on("SIGINT", async () => {
   server.close();
   await db.close();

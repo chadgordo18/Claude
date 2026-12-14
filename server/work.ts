@@ -107,6 +107,7 @@ export async function rateSnapshot(tx: Tx, orgId: string, member: Row, contractL
 
 async function checkRefs(tx: Tx, orgId: string, r: { projectId: string; roomId?: string | null; taskId?: string | null; contractLineId?: string | null }) {
   const project = await loadOrg(tx, "projects", r.projectId, orgId);
+  if (project.status === "completed" || project.status === "cancelled") throw conflict(`This project is ${project.status}; time and expenses can no longer be added.`);
   let contractLineId = r.contractLineId ?? null;
   if (r.roomId) {
     const [x] = await tx.query("SELECT 1 FROM rooms WHERE id = $1 AND project_id = $2", [r.roomId, project.id]);
