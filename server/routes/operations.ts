@@ -34,6 +34,8 @@ export function registerOperations(r: Router, db: Db, files: work.FileStore) {
   );
   r.put("/api/settings/billing", async (c) => work.saveBillingSettings(db, userOf(c), await c.body()));
 
+  r.get("/api/work/projects", (c) => work.listWorkProjects(db, userOf(c)));
+
   /* Scope and tasks */
   r.get("/api/projects/:id/scope", (c) => inv.listScope(db, userOf(c), idParam(c)));
   r.get("/api/projects/:id/tasks", (c) => work.listTasks(db, userOf(c), idParam(c)));

@@ -98,19 +98,20 @@ export function Field({ label, children, wide }: { label: string; children: Reac
   );
 }
 
-export function useProjects() {
-  return useLoad<any[]>(() => api("/api/projects"), []);
+/** All projects (staff), or only those open for time and expenses (any member; contractors get names only). */
+export function useProjects(openForWork = false) {
+  return useLoad<any[]>(() => api(openForWork ? "/api/work/projects" : "/api/projects"), [openForWork]);
 }
 
-export function ProjectSelect({ value, onChange, required = true, label = "Project" }: { value: string; onChange: (v: string) => void; required?: boolean; label?: string }) {
-  const p = useProjects();
+export function ProjectSelect({ value, onChange, required = true, label = "Project", openForWork = false }: { value: string; onChange: (v: string) => void; required?: boolean; label?: string; openForWork?: boolean }) {
+  const p = useProjects(openForWork);
   return (
     <Field label={label}>
       <select className="field" value={value} required={required} onChange={(e) => onChange(e.target.value)}>
         <option value="">{required ? "Choose a project…" : "Any project"}</option>
         {(p.data ?? []).map((x) => (
           <option key={x.id} value={x.id}>
-            {x.name} · {x.client_name}
+            {x.client_name ? `${x.name} · ${x.client_name}` : x.name}
           </option>
         ))}
       </select>

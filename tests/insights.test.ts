@@ -14,7 +14,7 @@ import {
 } from "../server/intelligence";
 import { issueInvoice, markMilestoneReady, recordPayment } from "../server/invoicing";
 import { SANDBOX_USERS as U, seedSandbox } from "../server/sandbox";
-import { createEntry, decideEntries, submitEntries } from "../server/work";
+import { createEntry, decideEntries, listWorkProjects, submitEntries } from "../server/work";
 
 let db: Db;
 let s: { orgId: string; projectId: string; estimateId: string; versionId: string };
@@ -37,6 +37,15 @@ beforeAll(async () => {
 afterAll(() => db.close());
 
 describe("Team & Contractors", () => {
+  it("lets contractors pick a project for time without seeing the client", async () => {
+    const forContractor = await listWorkProjects(db, U.contractor.id);
+    expect(forContractor.length).toBeGreaterThan(0);
+    expect(Object.keys(forContractor[0]!).sort()).toEqual(["id", "name"]);
+    const forStaff = await listWorkProjects(db, U.designer.id);
+    expect(forStaff[0]).toHaveProperty("client_name");
+    await expect(listWorkProjects(db, U.client.id)).rejects.toThrow();
+  });
+
   it("shows workload to staff but compensation only to finance", async () => {
     const designerView = await listTeam(db, U.designer.id);
     expect(designerView.members.length).toBeGreaterThanOrEqual(5);

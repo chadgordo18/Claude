@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Component, useEffect, useState, type ReactNode } from "react";
 import { api, getSandboxUser, setSandboxUser } from "./api";
 import { ClientsPage } from "./pages/Clients";
 import { EstimateEditor } from "./pages/EstimateEditor";
@@ -14,6 +14,27 @@ import { TeamPage } from "./pages/Team";
 import { TimePage } from "./pages/Time";
 import { TopBar } from "./Shell";
 import { ErrorBanner, go, Loading, Toasts, useLoad, useRoute } from "./ui";
+
+/** Keeps one broken screen from blanking the whole app; resets when the route changes. */
+class PageBoundary extends Component<{ children: ReactNode }, { error: string | null }> {
+  state = { error: null as string | null };
+  static getDerivedStateFromError(e: unknown) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+  componentDidCatch(e: unknown) {
+    console.error(e);
+  }
+  render() {
+    return this.state.error ? (
+      <div className="card p-8" role="alert">
+        <h1 className="h-serif text-2xl">Something went wrong on this screen</h1>
+        <p className="mt-2 text-sm text-ink-2">No data was changed by this error. Reload the page or go back. Details: {this.state.error}</p>
+      </div>
+    ) : (
+      this.props.children
+    );
+  }
+}
 
 function NoAccess({ what }: { what: string }) {
   return (
@@ -63,6 +84,10 @@ export function App() {
   const s = session.data;
 
   const page = (() => {
+    if (s.membership?.role === "contractor") {
+      // Contractors log their own time and expenses only. No client, pricing or financial records.
+      return <TimePage session={s} />;
+    }
     if (!s.membership?.isStaff) {
       return (
         <div className="card p-8">
@@ -99,7 +124,7 @@ export function App() {
     }
   })();
 
-  const active = route[0] === "version" ? "estimates" : route[0];
+  const active = s.membership?.role === "contractor" ? "time" : route[0] === "version" ? "estimates" : route[0];
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[232px_1fr]">
       <aside className="border-sage-light bg-paper lg:sticky lg:top-0 lg:h-screen lg:border-r">
@@ -110,7 +135,7 @@ export function App() {
           </a>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:overflow-visible" aria-label="Primary">
-          {NAV.filter((n) => !n.finance || s.membership?.canSeeCosts).map((n) =>
+          {NAV.filter((n) => (s.membership?.role === "contractor" ? n.key === "time" : !n.finance || s.membership?.canSeeCosts)).map((n) =>
             (
               <a
                 key={n.key}
@@ -147,8 +172,8 @@ export function App() {
         )}
       </aside>
       <main className="min-w-0 px-4 py-6 sm:px-8 lg:py-8">
-        {s.membership?.isStaff && <TopBar session={s} />}
-        {page}
+        {(s.membership?.isStaff || s.membership?.role === "contractor") && <TopBar session={s} />}
+        <PageBoundary key={route.join("/")}>{page}</PageBoundary>
       </main>
       <Toasts />
     </div>

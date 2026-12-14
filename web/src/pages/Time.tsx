@@ -158,7 +158,7 @@ function TimerStart({ onStarted }: { onStarted: () => void }) {
         }
       }}
     >
-      <ProjectSelect value={projectId} onChange={setProjectId} />
+      <ProjectSelect openForWork value={projectId} onChange={setProjectId} />
       <Field label="What are you working on?"><input className="field" value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
       <label className="flex items-center gap-1.5 pb-2 text-sm"><input type="checkbox" checked={billable} onChange={(e) => setBillable(e.target.checked)} /> Billable</label>
       <button className="btn-primary" disabled={busy || !projectId}>Start timer</button>
@@ -191,7 +191,7 @@ function EntryModal({ entry, onClose, onSaved }: { entry: any; onClose: () => vo
           }
         }}
       >
-        <div className="col-span-2"><ProjectSelect value={f.projectId} onChange={(v) => setF({ ...f, projectId: v })} /></div>
+        <div className="col-span-2"><ProjectSelect openForWork value={f.projectId} onChange={(v) => setF({ ...f, projectId: v })} /></div>
         <Field label="Date"><input type="date" className="field" max={today()} value={f.workDate} onChange={(e) => setF({ ...f, workDate: e.target.value })} required /></Field>
         <Field label="Hours (e.g. 1.5)">
           <input className="field num" inputMode="decimal" value={f.hours} onChange={(e) => setF({ ...f, hours: e.target.value })} required aria-invalid={!!f.hours && ch === null} />
@@ -355,7 +355,7 @@ function ExpenseModal({ fin, onClose, onSaved }: { fin: boolean; onClose: () => 
           }
         }}
       >
-        <div className="col-span-2"><ProjectSelect value={f.projectId} onChange={(v) => setF({ ...f, projectId: v })} /></div>
+        <div className="col-span-2"><ProjectSelect openForWork value={f.projectId} onChange={(v) => setF({ ...f, projectId: v })} /></div>
         <Field label="Category">
           <select className="field" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
             {CATEGORIES.map((c) => <option key={c}>{c}</option>)}

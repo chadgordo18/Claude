@@ -159,6 +159,19 @@ export async function checkBudget(tx: Tx, orgId: string, contractLineId: string 
   return { usedCh: used, approvedCh: approved, thresholdPpm: hit };
 }
 
+/** Projects open for time and expenses, for any member's picker. Contractors receive names only. */
+export async function listWorkProjects(db: Db, userId: string) {
+  return db.system(async (tx) => {
+    const m = await requireMember(tx, userId);
+    const rows = await tx.query(
+      `SELECT p.id, p.name, c.name AS client_name FROM projects p JOIN clients c ON c.id = p.client_id
+       WHERE p.org_id = $1 AND p.status NOT IN ('completed', 'cancelled') ORDER BY p.name`,
+      [m.orgId],
+    );
+    return m.isStaff ? rows : rows.map(({ id, name }) => ({ id, name }));
+  });
+}
+
 /* ───────── Tasks ───────── */
 
 const taskSchema = z.object({

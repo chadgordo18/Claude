@@ -50,7 +50,7 @@ function useVendors() {
 
 function productBody(p: any) {
   return {
-    projectId: p.project_id ?? null, roomId: p.room_id ?? null, vendorId: p.vendor_id ?? null, name: p.name, category: p.category ?? "", imageUrl: p.image_url ?? null,
+    projectId: p.project_id ?? null, roomId: p.room_id ?? null, vendorId: p.vendor_id ?? null, name: p.name ?? "", category: p.category ?? "", imageUrl: p.image_url ?? null,
     productUrl: p.product_url ?? null, sku: p.sku ?? "", quantity: p.quantity ?? 1, dimensions: p.dimensions ?? "", material: p.material ?? "", finish: p.finish ?? "",
     commercialNotes: p.commercial_notes ?? "", notes: p.notes ?? "", retailPriceCents: p.retail_price_cents ?? null, clientPriceCents: p.client_price_cents ?? null,
     shippingCents: p.shipping_cents ?? 0, receivingCents: p.receiving_cents ?? 0, storageCents: p.storage_cents ?? 0, installationCents: p.installation_cents ?? 0,

@@ -234,18 +234,7 @@ function InvoiceDetail({ id }: { id: string }) {
       </PageHeader>
       <div className="grid gap-5 xl:grid-cols-[1fr_300px]">
         <Section title="Lines" note={draft ? "Remove lines to return their items to the billable list. Issued invoices can only be corrected with a credit note or a void." : undefined}>
-          <Table
-            rows={i.lines}
-            rowKey={(l: any) => l.id}
-            empty="No lines."
-            cols={[
-              { h: "Description", c: (l: any) => <>{l.description}<span className="block text-xs text-ink-2">{[l.milestone_label, l.room_name, l.period_label].filter(Boolean).join(" · ")}</span></> },
-              { h: "Hours", num: true, c: (l: any) => (l.quantity_ch ? formatHours(l.quantity_ch) : "") },
-              { h: "Tax", num: true, c: (l: any) => (l.tax_cents ? money(l.tax_cents) : "—") },
-              { h: "Amount", num: true, c: (l: any) => money(l.amount_cents) },
-              ...(draft ? [{ h: "", c: (l: any) => <button className="btn-ghost" disabled={busy} onClick={() => act(() => api(`/api/invoices/${id}`, { method: "PUT", body: { removeLineIds: [l.id] } }), "Line removed")}>Remove</button> }] : []),
-            ]}
-          />
+          <InvoiceLines lines={i.lines} draft={draft} busy={busy} remove={(lineId) => act(() => api(`/api/invoices/${id}`, { method: "PUT", body: { removeLineIds: [lineId] } }), "Line removed")} />
           {i.notes && <p className="mt-3 text-sm text-ink-2">{i.notes}</p>}
         </Section>
         <aside className="card h-fit p-5 text-sm">
@@ -273,6 +262,69 @@ function InvoiceDetail({ id }: { id: string }) {
       </div>
       {pay && <PaymentModal clientId={i.client_id} projectId={i.project_id} invoice={i} onClose={() => setPay(false)} onSaved={() => (setPay(false), inv.reload())} />}
     </>
+  );
+}
+
+/** Milestone lines are split across contract lines for tracking; show them grouped, with detail on demand. */
+function InvoiceLines({ lines, draft, busy, remove }: { lines: any[]; draft: boolean; busy: boolean; remove: (id: string) => void }) {
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const groups: { key: string; title: string; lines: any[] }[] = [];
+  for (const l of lines) {
+    const key = l.milestone_label ? `ms:${l.milestone_label}` : `line:${l.id}`;
+    const g = groups.find((x) => x.key === key);
+    if (g) g.lines.push(l);
+    else groups.push({ key, title: l.milestone_label ?? l.description, lines: [l] });
+  }
+  if (!lines.length) return <p className="text-sm text-ink-2">No lines.</p>;
+  const sum = (ls: any[], k: string) => ls.reduce((a, l) => a + Number(l[k] ?? 0), 0);
+  return (
+    <table className="w-full text-sm">
+      <thead>
+        <tr className="border-b border-sage-light text-left text-[11px] tracking-wider text-sage uppercase">
+          <th className="px-2 py-1.5 font-semibold">Description</th>
+          <th className="px-2 py-1.5 text-right font-semibold">Hours</th>
+          <th className="px-2 py-1.5 text-right font-semibold">Tax</th>
+          <th className="px-2 py-1.5 text-right font-semibold">Amount</th>
+          {draft && <th />}
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-sage-light">
+        {groups.map((g) => {
+          const grouped = g.lines.length > 1;
+          const expanded = open.has(g.key);
+          const l0 = g.lines[0];
+          return [
+            <tr key={g.key}>
+              <td className="px-2 py-1.5">
+                {grouped ? (
+                  <button className="text-left hover:underline" aria-expanded={expanded} onClick={() => setOpen((s) => { const n = new Set(s); n.has(g.key) ? n.delete(g.key) : n.add(g.key); return n; })}>
+                    <span className="font-medium">{g.title}</span>
+                    <span className="block text-xs text-ink-2">{expanded ? "Hide" : "Show"} {g.lines.length} contract lines</span>
+                  </button>
+                ) : (
+                  <>{l0.description}<span className="block text-xs text-ink-2">{[l0.milestone_label, l0.room_name, l0.period_label].filter(Boolean).join(" · ")}</span></>
+                )}
+              </td>
+              <td className="num px-2 py-1.5 text-right">{sum(g.lines, "quantity_ch") ? formatHours(sum(g.lines, "quantity_ch")) : ""}</td>
+              <td className="num px-2 py-1.5 text-right">{sum(g.lines, "tax_cents") ? money(sum(g.lines, "tax_cents")) : "—"}</td>
+              <td className="num px-2 py-1.5 text-right font-medium">{money(sum(g.lines, "amount_cents"))}</td>
+              {draft && <td className="px-2 py-1.5"><button className="btn-ghost" disabled={busy} onClick={() => remove(l0.id)}>Remove</button></td>}
+            </tr>,
+            ...(grouped && expanded
+              ? g.lines.map((l) => (
+                  <tr key={l.id} className="text-xs text-ink-2">
+                    <td className="py-1 pr-2 pl-6">{l.description}{l.room_name ? ` · ${l.room_name}` : ""}</td>
+                    <td />
+                    <td className="num px-2 py-1 text-right">{l.tax_cents ? money(l.tax_cents) : ""}</td>
+                    <td className="num px-2 py-1 text-right">{money(l.amount_cents)}</td>
+                    {draft && <td />}
+                  </tr>
+                ))
+              : []),
+          ];
+        })}
+      </tbody>
+    </table>
   );
 }
 

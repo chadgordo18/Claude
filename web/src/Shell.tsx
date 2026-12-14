@@ -14,19 +14,28 @@ const hashOf = (link: string) => link.replace(/^\//, "");
 
 export function TopBar({ session }: { session: Session }) {
   return (
-    <div className="mb-6 flex flex-wrap items-center gap-2">
-      <Search />
-      <QuickCreate session={session} />
+    <div className="mb-6 flex flex-wrap items-center justify-end gap-2">
+      {session.membership!.isStaff && (
+        <>
+          <Search />
+          <QuickCreate session={session} />
+        </>
+      )}
       <Bell />
     </div>
   );
 }
 
+/** Closes a popover on an outside click or when the page changes. */
 function useOutside(ref: React.RefObject<HTMLElement | null>, close: () => void) {
   useEffect(() => {
     const on = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && close();
     document.addEventListener("mousedown", on);
-    return () => document.removeEventListener("mousedown", on);
+    window.addEventListener("hashchange", close);
+    return () => {
+      document.removeEventListener("mousedown", on);
+      window.removeEventListener("hashchange", close);
+    };
   }, [ref, close]);
 }
 

@@ -92,6 +92,18 @@ describe("Client and vendor documents", () => {
     await expect(docs.invoicePdf(db, U.designer.id, invoiceId)).rejects.toThrow();
   });
 
+  it("summary invoices print one line per milestone, not every internal contract-line split", async () => {
+    const [row] = await q<{ n: number; label: string }>(
+      "SELECT count(*)::int AS n, min(milestone_label) AS label FROM invoice_lines WHERE invoice_id = $1", [invoiceId]);
+    const { n, label } = row!;
+    expect(n).toBeGreaterThan(1);
+    const t = text((await docs.invoicePdf(db, U.finance.id, invoiceId)).bytes);
+    if (t) {
+      const occurrences = t.split(label).length - 1;
+      expect(occurrences).toBe(1);
+    }
+  });
+
   it("change order: draft is watermarked; submitted prints the snapshot", async () => {
     const draft = text((await docs.changeOrderPdf(db, U.designer.id, coId)).bytes);
     if (draft) expect(draft).toContain("DRAFT");

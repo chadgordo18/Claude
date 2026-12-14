@@ -95,7 +95,18 @@ export async function renderInvoicePdf(d: InvoicePdf): Promise<Uint8Array> {
   ]);
   L.space(6);
   const rows: TableRow[] = [];
+  // In summary mode a milestone billed across many contract lines prints as one line per milestone.
+  const lines: InvoicePdf["lines"] = [];
   for (const l of d.lines) {
+    const prev = d.detailMode === "summary" && l.milestone ? lines.find((x) => x.milestone === l.milestone && x.period === l.period && x.quantityCh === null) : undefined;
+    if (prev && l.quantityCh === null) {
+      prev.amountCents += l.amountCents;
+      prev.taxCents += l.taxCents;
+      prev.description = "";
+      prev.room = null;
+    } else lines.push({ ...l });
+  }
+  for (const l of lines) {
     const basis = l.quantityCh !== null && l.rateCents !== null ? `${formatHours(l.quantityCh)} h × ${$(l.rateCents)}` : "";
     rows.push({ cells: [[l.milestone, l.description].filter(Boolean).join(" — ") + (l.period ? ` (${l.period})` : ""), l.room ?? "", basis, $(l.amountCents)] });
     if (d.detailMode === "entries" && Array.isArray(l.detail)) {
