@@ -335,7 +335,12 @@ ALTER TABLE public.fabrication_estimates
   ADD COLUMN client_price_cents bigint NOT NULL DEFAULT 0,
   ADD COLUMN design_fee_cents bigint NOT NULL DEFAULT 0,
   ADD COLUMN notes text NOT NULL DEFAULT '',
+  ADD COLUMN waste_ppm int NOT NULL DEFAULT 0,
+  ADD COLUMN warranty_ppm int NOT NULL DEFAULT 0,
+  ADD COLUMN snapshot_id uuid REFERENCES public.document_snapshots(id),
+  ADD COLUMN client_approval_id uuid REFERENCES public.approval_records(id),
   ADD COLUMN updated_at timestamptz NOT NULL DEFAULT now();
+CREATE TRIGGER fabrication_estimates_audit AFTER UPDATE OF status ON public.fabrication_estimates FOR EACH ROW EXECUTE FUNCTION public.ow_audit_row();
 
 ALTER TABLE public.purchase_orders
   ADD COLUMN notes text NOT NULL DEFAULT '',

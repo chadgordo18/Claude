@@ -34,6 +34,7 @@ import {
 import { FileResponse, Router, type Ctx } from "./http";
 import { renderInternalReportPdf, renderProposalPdf } from "./pdf/documents";
 import { registerOperations } from "./routes/operations";
+import { registerProcurement } from "./routes/procurement";
 import { SANDBOX_USERS } from "./sandbox";
 import { memoryFileStore, type FileStore } from "./work";
 
@@ -46,6 +47,7 @@ const uuidParam = (v: string | undefined) => {
 export function buildApi(db: Db, opts: { sandbox: boolean; files?: FileStore }) {
   const r = new Router();
   registerOperations(r, db, opts.files ?? memoryFileStore());
+  registerProcurement(r, db);
 
   const user = (c: Ctx) => {
     if (!c.userId) throw new HttpError(401, "Sign in to continue.");
