@@ -16,6 +16,7 @@ export const SANDBOX_USERS = {
   designer: { id: "00000000-0000-4000-8000-000000000003", name: "Staff Designer", email: "designer@sandbox.invalid", role: "designer" },
   finance: { id: "00000000-0000-4000-8000-000000000004", name: "Finance Admin", email: "finance@sandbox.invalid", role: "financial_admin" },
   client: { id: "00000000-0000-4000-8000-000000000005", name: "Client User", email: "client@sandbox.invalid", role: "client" },
+  contractor: { id: "00000000-0000-4000-8000-000000000006", name: "Contract Drafter", email: "contractor@sandbox.invalid", role: "contractor" },
   outsider: { id: "00000000-0000-4000-8000-000000000009", name: "Other Studio Owner", email: "other@sandbox.invalid", role: "owner" },
 } as const;
 
@@ -28,8 +29,24 @@ export async function seedSandbox(db: Db, opts: { sampleProject?: boolean } = {}
       await tx.query("INSERT INTO auth.users (id, email) VALUES ($1, $2) ON CONFLICT DO NOTHING", [u.id, u.email]);
     }
     const orgId = await bootstrapOrganization(tx, { name: "Otherwell Studio", ownerUserId: SANDBOX_USERS.owner.id, ownerName: SANDBOX_USERS.owner.name });
-    for (const u of [SANDBOX_USERS.manager, SANDBOX_USERS.designer, SANDBOX_USERS.finance]) {
+    for (const u of [SANDBOX_USERS.manager, SANDBOX_USERS.designer, SANDBOX_USERS.finance, SANDBOX_USERS.contractor]) {
       await tx.query("INSERT INTO organization_memberships (org_id, user_id, role, display_name) VALUES ($1, $2, $3, $4)", [orgId, u.id, u.role, u.name]);
+    }
+    // Sample team profiles. Worker classification here is illustrative sample data entered by a person —
+    // the system never classifies anyone; the owner records it after legal/accounting review.
+    const team: [string, string, string, string, object, number | null][] = [
+      [SANDBOX_USERS.owner.id, SANDBOX_USERS.owner.name, "owner", "principal", { kind: "owner_imputed", imputedHourlyCents: 9500 }, null],
+      [SANDBOX_USERS.manager.id, SANDBOX_USERS.manager.name, "employee", "pm", { kind: "employee", baseHourlyCents: 4800, burdenPpm: 220000 }, null],
+      [SANDBOX_USERS.designer.id, SANDBOX_USERS.designer.name, "employee", "designer", { kind: "employee", baseHourlyCents: 4000, burdenPpm: 220000 }, null],
+      [SANDBOX_USERS.finance.id, SANDBOX_USERS.finance.name, "employee", "procurement", { kind: "employee", baseHourlyCents: 3800, burdenPpm: 220000 }, null],
+      [SANDBOX_USERS.contractor.id, SANDBOX_USERS.contractor.name, "independent_business", "technical", { kind: "contractor", contractorHourlyCents: 6500 }, null],
+    ];
+    for (const [userId, name, kind, roleCode, basis, rate] of team) {
+      const [tm] = await tx.query(
+        `INSERT INTO team_members (org_id, user_id, name, kind, role_code, agreement_status) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+        [orgId, userId, name, kind, roleCode, kind === "independent_business" ? "pending_review" : "not_applicable"],
+      );
+      await tx.query("INSERT INTO team_member_compensation (org_id, team_member_id, cost_basis, client_rate_cents, effective_from) VALUES ($1, $2, $3, $4, '2026-01-01')", [orgId, tm!.id, JSON.stringify(basis), rate]);
     }
     const otherOrgId = await bootstrapOrganization(tx, { name: "Another Studio (isolation test)", ownerUserId: SANDBOX_USERS.outsider.id, ownerName: SANDBOX_USERS.outsider.name });
     const [otherClient] = await tx.query("INSERT INTO clients (org_id, name) VALUES ($1, 'Other studio client') RETURNING id", [otherOrgId]);

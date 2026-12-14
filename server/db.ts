@@ -40,7 +40,9 @@ async function enterUser(tx: Tx, userId: string) {
 export async function openPglite(dataDir?: string): Promise<Db> {
   const { PGlite } = await import("@electric-sql/pglite");
   if (dataDir) fs.mkdirSync(dataDir, { recursive: true });
-  const pg = dataDir ? new PGlite(dataDir) : new PGlite();
+  // Calendar dates stay ISO strings ("2026-12-14"): never shifted by a time zone.
+  const opts = { parsers: { 1082: (v: string) => v } };
+  const pg = dataDir ? new PGlite(dataDir, opts) : new PGlite(opts);
   await pg.waitReady;
   const wrap = (t: { query: (s: string, p?: unknown[]) => Promise<{ rows: unknown[] }> }): Tx => ({
     query: async <T,>(sql: string, params?: unknown[]) => (await t.query(sql, params)).rows as T[],
@@ -72,6 +74,8 @@ export async function openPostgres(url: string): Promise<Db> {
     // Callers pass JSON already serialized; don't let the driver encode it a second time.
     types: {
       json: { to: 114, from: [114, 3802], serialize: (x: unknown) => (typeof x === "string" ? x : JSON.stringify(x)), parse: (x: string) => JSON.parse(x) },
+      // Calendar dates stay ISO strings, never shifted by a time zone.
+      date: { to: 1082, from: [1082], serialize: (x: unknown) => String(x), parse: (x: string) => x },
     } as never,
   });
   const wrap = (t: { unsafe: (s: string, p?: never[]) => Promise<unknown[]> }): Tx => ({

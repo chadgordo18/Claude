@@ -1,3 +1,4 @@
+import { billingSourceOf } from "../src/domain/billingRules";
 import crypto from "node:crypto";
 import { toClientEstimate, type ClientEstimate } from "../src/domain/clientView";
 import { computeEstimate, computeScenarios, hasBlockingIssues, type Catalog } from "../src/domain/estimate";
@@ -488,11 +489,21 @@ export async function acceptVersion(tx: Tx, versionId: string, actor: Acceptance
      VALUES ($1, 'estimate_versions', $2, $3, 'accepted', $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id, created_at`,
     [v.org_id, v.id, `proposal_acceptance:${actor.via}`, actor.userId, actor.name.trim(), actor.email.trim(), v.version_number, s!.sha256, actor.note ?? "", actor.ip, actor.userAgent],
   );
-  // Supersede any previously accepted version of this estimate.
+  // Supersede any previously accepted version of this estimate — but never once billing has started on it:
+  // from then on, scope changes go through a change order so invoices always trace to the contract they billed.
   const prior = await tx.query("SELECT id FROM estimate_versions WHERE estimate_id = $1 AND status = 'accepted' AND id <> $2", [v.estimate_id, v.id]);
   for (const p of prior) {
+    const [billed] = await tx.query(
+      `SELECT 1 FROM invoice_lines il JOIN invoices i ON i.id = il.invoice_id
+       LEFT JOIN contract_lines cl ON cl.id = il.contract_line_id
+       LEFT JOIN billing_milestones bm ON bm.id = il.billing_milestone_id
+       WHERE i.status <> 'void' AND (cl.estimate_version_id = $1 OR bm.estimate_version_id = $1) LIMIT 1`,
+      [p.id],
+    );
+    if (billed) throw conflict("Billing has already started on the accepted proposal. Record this change as a change order instead.");
     await tx.query("UPDATE estimate_versions SET status = 'superseded' WHERE id = $1", [p.id]);
     await tx.query("UPDATE contract_lines SET active = false WHERE estimate_version_id = $1", [p.id]);
+    await tx.query("UPDATE billing_milestones SET active = false, status = 'cancelled' WHERE estimate_version_id = $1", [p.id]);
   }
   await tx.query("UPDATE estimate_versions SET status = 'accepted', decided_at = now() WHERE id = $1", [v.id]);
   await tx.query("UPDATE rate_card_versions SET locked = true WHERE id = $1", [v.rate_card_version_id]);
@@ -517,14 +528,45 @@ export async function acceptVersion(tx: Tx, versionId: string, actor: Acceptance
   const selections = new Map(snap.inputs.selections.map((s) => [s.id, s]));
   for (const l of snap.result.lines) {
     const sel = selections.get(l.id);
-    await tx.query(
+    const [cl] = await tx.query(
       `INSERT INTO contract_lines (org_id, project_id, estimate_version_id, source_line_id, room_id, label, bucket, method, role_code,
-         approved_hours_ch, cap_hours_ch, client_rate_cents, contract_cents, tax_class)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+         approved_hours_ch, cap_hours_ch, client_rate_cents, contract_cents, tax_class, billing_source, unit_price_cents, months)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) RETURNING id`,
       [
         v.org_id, v.project_id, v.id, lineIds.get(l.id) ?? null, l.roomId, l.label, l.bucket, l.method, l.role, l.hoursCh,
         l.method === "capped_hourly" ? sel?.billing.capCh ?? l.hoursCh : null, l.clientRateCents, l.netCents, l.taxClass,
+        billingSourceOf(l.method, l.bucket), l.unitPriceCents, l.method === "retainer" ? l.quantity : null,
       ],
+    );
+    // Suggested task per service line (Section 12): the estimate's hours become the task budget.
+    if (l.bucket === "services" && l.hoursCh > 0) {
+      await tx.query(
+        `INSERT INTO tasks (org_id, project_id, room_id, contract_line_id, name, estimated_ch, sort)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [v.org_id, v.project_id, l.roomId, cl!.id, l.label, l.hoursCh, snap.result.lines.indexOf(l)],
+      );
+    }
+  }
+  // Re-point open (unbilled) time and tasks from superseded lines to the matching new line.
+  for (const p of prior) {
+    await tx.query(
+      `UPDATE time_entries t SET contract_line_id = n.id
+       FROM contract_lines o, contract_lines n
+       WHERE t.contract_line_id = o.id AND o.estimate_version_id = $1 AND n.estimate_version_id = $2
+         AND n.label = o.label AND n.room_id IS NOT DISTINCT FROM o.room_id
+         AND NOT EXISTS (SELECT 1 FROM invoice_time_entries ite WHERE ite.time_entry_id = t.id AND ite.active)`,
+      [p.id, v.id],
+    );
+    await tx.query("UPDATE tasks SET status = 'cancelled' WHERE contract_line_id IN (SELECT id FROM contract_lines WHERE estimate_version_id = $1) AND status IN ('open') AND NOT EXISTS (SELECT 1 FROM time_entries te WHERE te.task_id = tasks.id)", [p.id]);
+  }
+  // The accepted payment schedule becomes billable milestones (final milestone of each basis absorbs rounding).
+  const schedule = snap.result.schedule;
+  for (const [i, m] of schedule.entries()) {
+    const isFinal = !schedule.slice(i + 1).some((x) => x.basis === m.basis);
+    await tx.query(
+      `INSERT INTO billing_milestones (org_id, project_id, estimate_version_id, label, basis, share_ppm, amount_cents, trigger_text, sort, is_final)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [v.org_id, v.project_id, v.id, m.label, m.basis, m.sharePpm, m.amountCents, m.trigger, i, isFinal],
     );
   }
   await tx.query("UPDATE projects SET status = 'active' WHERE id = $1 AND status IN ('intake','estimating','proposed')", [v.project_id]);

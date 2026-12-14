@@ -5,6 +5,7 @@ import { buildApi } from "./api";
 import { migrate, openPglite, openPostgres, ROOT } from "./db";
 import { errorResponse, readBody, send, verifySupabaseJwt, type Ctx } from "./http";
 import { seedSandbox } from "./sandbox";
+import { localFileStore } from "./work";
 
 const PORT = Number(process.env.PORT ?? 8787);
 // Sandbox mode: demo identities chosen with the x-ow-user header. Never enable in production.
@@ -26,7 +27,8 @@ if (SANDBOX) {
   if (seeded) console.log("Seeded sandbox organization and sample project.");
 }
 
-const api = buildApi(db, { sandbox: SANDBOX });
+// Local file storage for receipts and attachments (swap for object storage in production).
+const api = buildApi(db, { sandbox: SANDBOX, files: localFileStore(process.env.FILE_STORAGE_DIR ?? path.join(ROOT, ".data/files")) });
 const WEB = path.join(ROOT, "dist/web");
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
 
@@ -45,7 +47,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname.startsWith("/api/")) {
     const match = api.match(req.method ?? "GET", url.pathname);
     if (!match) return send(res, 404, { error: "Not found" });
-    if (req.method !== "GET" && !String(req.headers["content-type"] ?? "").includes("application/json")) {
+    if (req.method !== "GET" && req.method !== "DELETE" && !String(req.headers["content-type"] ?? "").includes("application/json")) {
       return send(res, 415, { error: "Send JSON" });
     }
     const ctx: Ctx = {
@@ -53,7 +55,7 @@ const server = http.createServer(async (req, res) => {
       res,
       params: match.params,
       query: url.searchParams,
-      body: () => readBody(req),
+      body: (maxBytes?: number) => readBody(req, maxBytes),
       userId: resolveUser(req),
       ip: req.socket.remoteAddress ?? null,
     };

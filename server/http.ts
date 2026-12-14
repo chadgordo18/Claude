@@ -8,7 +8,7 @@ export interface Ctx {
   res: ServerResponse;
   params: Record<string, string>;
   query: URLSearchParams;
-  body: () => Promise<unknown>;
+  body: (maxBytes?: number) => Promise<unknown>;
   userId: string | null;
   ip: string | null;
 }
@@ -35,6 +35,7 @@ export class Router {
   post = (p: string, h: Handler) => this.on("POST", p, h);
   put = (p: string, h: Handler) => this.on("PUT", p, h);
   patch = (p: string, h: Handler) => this.on("PATCH", p, h);
+  delete = (p: string, h: Handler) => this.on("DELETE", p, h);
 
   match(method: string, path: string) {
     for (const r of this.routes) {
@@ -58,13 +59,13 @@ export class FileResponse {
 
 const MAX_BODY = 2 * 1024 * 1024;
 
-export function readBody(req: IncomingMessage): Promise<unknown> {
+export function readBody(req: IncomingMessage, maxBytes = MAX_BODY): Promise<unknown> {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks: Buffer[] = [];
     req.on("data", (c: Buffer) => {
       size += c.length;
-      if (size > MAX_BODY) {
+      if (size > maxBytes) {
         reject(new HttpError(413, "Request too large"));
         req.destroy();
         return;

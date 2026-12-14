@@ -91,6 +91,24 @@ BEGIN
 END $$;
 CREATE TRIGGER change_order_lines_guard BEFORE INSERT OR UPDATE OR DELETE ON public.change_order_lines
   FOR EACH ROW EXECUTE FUNCTION public.ow_change_order_line_guard();
+-- A submitted change order may only change its status, decision time and the approval that decided it.
+CREATE OR REPLACE FUNCTION public.ow_change_order_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF OLD.status <> 'draft' THEN RAISE EXCEPTION 'only draft change orders can be deleted' USING ERRCODE = 'P0001'; END IF;
+    RETURN OLD;
+  END IF;
+  IF OLD.status IN ('accepted', 'rejected', 'withdrawn') THEN
+    RAISE EXCEPTION 'change order % is % and immutable', OLD.number, OLD.status USING ERRCODE = 'P0001';
+  END IF;
+  IF OLD.status = 'submitted' AND (to_jsonb(NEW) - ARRAY['status','decided_at','approval_id']) IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['status','decided_at','approval_id']) THEN
+    RAISE EXCEPTION 'a submitted change order cannot be edited' USING ERRCODE = 'P0001';
+  END IF;
+  IF OLD.status = 'submitted' AND NEW.status = 'draft' THEN
+    RAISE EXCEPTION 'a submitted change order cannot return to draft; withdraw it and create a new one' USING ERRCODE = 'P0001';
+  END IF;
+  RETURN NEW;
+END $$;
 CREATE TRIGGER change_orders_audit AFTER UPDATE OF status ON public.change_orders FOR EACH ROW EXECUTE FUNCTION public.ow_audit_row();
 
 ALTER TABLE public.billing_milestones ADD COLUMN change_order_id uuid REFERENCES public.change_orders(id);
@@ -183,6 +201,27 @@ CREATE TABLE public.invoice_claims (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX invoice_claims_once ON public.invoice_claims (org_id, kind, item_key) WHERE active;
+
+-- Claims and time links of an issued invoice are released only by voiding it.
+CREATE FUNCTION public.ow_invoice_link_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE _s public.ow_invoice_status;
+BEGIN
+  IF TG_TABLE_NAME = 'invoice_claims' THEN
+    SELECT status INTO _s FROM public.invoices WHERE id = OLD.invoice_id;
+  ELSE
+    SELECT i.status INTO _s FROM public.invoices i JOIN public.invoice_lines l ON l.invoice_id = i.id WHERE l.id = OLD.invoice_line_id;
+  END IF;
+  IF _s IS NOT NULL AND _s NOT IN ('draft', 'void') THEN
+    RAISE EXCEPTION 'items on an issued invoice stay claimed until the invoice is voided' USING ERRCODE = 'P0001';
+  END IF;
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  IF _s = 'void' AND NEW.active THEN
+    RAISE EXCEPTION 'a void invoice cannot reclaim items' USING ERRCODE = 'P0001';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER invoice_claims_guard BEFORE UPDATE OR DELETE ON public.invoice_claims FOR EACH ROW EXECUTE FUNCTION public.ow_invoice_link_guard();
+CREATE TRIGGER invoice_time_entries_guard BEFORE UPDATE OR DELETE ON public.invoice_time_entries FOR EACH ROW EXECUTE FUNCTION public.ow_invoice_link_guard();
 
 /* ───────────── Payments, deposits, refunds, credits ───────────── */
 
@@ -338,7 +377,9 @@ ALTER TABLE public.team_members
   ADD COLUMN notes text NOT NULL DEFAULT '',
   ADD COLUMN availability text NOT NULL DEFAULT '';
 
-/* ───────────── Projects ───────────── */
+/* ───────────── Clients and projects ───────────── */
+
+ALTER TABLE public.clients ADD COLUMN billing_address text NOT NULL DEFAULT '', ADD COLUMN billing_email text NOT NULL DEFAULT '';
 
 ALTER TABLE public.projects
   ADD COLUMN completed_at timestamptz,

@@ -33,7 +33,9 @@ import {
 } from "./estimates";
 import { FileResponse, Router, type Ctx } from "./http";
 import { renderInternalReportPdf, renderProposalPdf } from "./pdf/documents";
+import { registerOperations } from "./routes/operations";
 import { SANDBOX_USERS } from "./sandbox";
+import { memoryFileStore, type FileStore } from "./work";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const uuidParam = (v: string | undefined) => {
@@ -41,8 +43,9 @@ const uuidParam = (v: string | undefined) => {
   return v;
 };
 
-export function buildApi(db: Db, opts: { sandbox: boolean }) {
+export function buildApi(db: Db, opts: { sandbox: boolean; files?: FileStore }) {
   const r = new Router();
+  registerOperations(r, db, opts.files ?? memoryFileStore());
 
   const user = (c: Ctx) => {
     if (!c.userId) throw new HttpError(401, "Sign in to continue.");
@@ -50,7 +53,7 @@ export function buildApi(db: Db, opts: { sandbox: boolean }) {
   };
   const member = async (c: Ctx): Promise<Membership> => {
     const m = await db.system((tx) => membershipOf(tx, user(c)));
-    if (!m || !m.isStaff) throw forbidden("This workspace is for Otherwell staff. Clients use their secure proposal link.");
+    if (!m || !m.isStaff) throw forbidden("This workspace is for Otherwell staff.");
     return m;
   };
   /** RLS-enforced access for the signed-in user. */
