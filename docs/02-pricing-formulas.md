@@ -42,7 +42,7 @@ Hourly value = hours × role client rate.
 |---|---|
 | fixed_fee | agreed fee, or hourly value if none entered |
 | hourly_estimated | hours × rate (an estimate) |
-| actual_hourly | hours × rate shown as an estimate; billed on approved actual time (Phase 2) |
+| actual_hourly | hours × rate shown as an estimate; billed on approved actual time |
 | capped_hourly | min(hours, cap) × rate. Not-to-exceed = cap × rate. Warns when the estimate exceeds the cap. |
 | per_room / per_sqft / per_deliverable | unit price × quantity (unit price defaults to hourly value ÷ quantity) |
 | retainer | monthly amount × months |
@@ -124,7 +124,7 @@ filtered by tier**, never inflated prices. They appear in the proposal only when
 ```
 draft ──issue──▶ submitted ──accept──▶ accepted
   ▲                  ├──decline──▶ rejected
-  │                  └──withdraw─▶ withdrawn (client links revoked)
+  │                  └──withdraw─▶ withdrawn
   └──── revise (new draft revision, copies inputs and keeps the same rate card version)
 ```
 
@@ -132,14 +132,74 @@ draft ──issue──▶ submitted ──accept──▶ accepted
 1. Refused while there are blocking issues, or while required owner approval is missing or stale. The approval is bound to SHA-256(inputs + totals).
 2. Stores an immutable snapshot: canonical JSON + SHA-256, including the rate card version and the services used.
 3. Sets the valid-until date.
-4. Creates a hashed client token: 32 random bytes; only the SHA-256 is stored.
+4. The studio sends the PDF itself. There is no client link or portal.
 
-**Accept:**
-1. Records who, when, IP, user agent and document hash.
+**Accept (recorded by staff):**
+1. Records the client's name and email, a note (e.g. "signed PDF received"), who recorded it, when, and the document hash.
 2. Supersedes any earlier accepted revision and deactivates its contract lines.
 3. Locks the rate card version.
-4. Materializes rooms and creates immutable **contract lines**, the approved scope that Phase 2 invoicing must trace to.
+4. Materializes rooms and creates immutable **contract lines**, the approved scope that every invoice line must trace to. Acceptance also creates milestones from the payment schedule and suggested tasks for service lines.
+6. A revision cannot be accepted once billing has started; use a change order instead.
 5. Activates the project.
 
 **Rates:** a master rate change publishes a new version and never alters existing estimates.
 Moving a draft to the current rates is explicit and audited.
+
+## After acceptance: billing, procurement and actuals
+
+All of these rules are pure functions in `src/domain/billing.ts`, `billingRules.ts` and `fabrication.ts`, and use integer cents, ppm and centi-hours.
+
+**Where each approved line is billed from** (`billingSourceOf`):
+
+| Source | Billing methods | Invoiced from |
+|---|---|---|
+| schedule | fixed fee, hourly estimated, per room / sq ft / deliverable, goods | accepted payment schedule (deposit and milestones) once a milestone is marked ready |
+| time | actual hourly, capped hourly | approved, unbilled time entries at the snapshotted rate |
+| retainer | retainer | once per month, up to the contracted months |
+| expense | reimbursables, allowances | approved expenses as incurred |
+
+**Milestones.**
+- An ordinary milestone is split across its contract lines by contract weight, using largest remainder so the parts are exact.
+- The final milestone bills each line's remaining balance, so the schedule reconciles to the contract to the cent.
+- On the invoice and its PDF the split is shown as one line per milestone.
+
+**Time.**
+- `duration_ch` keeps the exact time worked and is never rounded. Compensation uses this figure.
+- Only the client-billable copy (`billable_ch`) is rounded, to the disclosed increment.
+- Capped hourly consumes entries in date order, splits the entry that crosses the cap, and marks the excess unbillable. Raising the cap needs a change order.
+- Budget warnings fire once each at 75%, 90% and 100%.
+
+**Tax.**
+- Tax is computed once on the invoice's taxable base, then allocated to the taxable lines.
+- Credit lines reduce the base.
+- An exempt client gets no tax.
+- Unclassified lines block issuing.
+
+**Payments.**
+- Allocations can never exceed the invoice balance or the payment's funds.
+- Unapplied funds are held on account, as a deposit, until applied.
+- Refunds come only from unapplied funds.
+- Paid invoices cannot be voided.
+- Voiding an unpaid invoice releases its time for re-billing.
+
+**Change orders.**
+- The revised contract is the original plus the sum of change orders.
+- Positive and negative changes both trace to their own contract lines.
+
+**Purchase orders.**
+- Freight is allocated by extended cost, using largest remainder.
+- An item needs client and owner approval before it can go on a PO.
+- A PO cannot leave draft without owner approval.
+- Returns cannot exceed what was received. A return of resold goods issues a client credit note.
+
+**Fabrication.**
+- Design fee = design, detailing and shop-drawing hours × client rate.
+- Direct cost = included components + waste.
+- Warranty and contingency are added to the direct cost.
+- Markup applies to direct cost + warranty + contingency.
+- If the subcontractor quote already includes labor and materials, separately entered labor and materials are excluded and flagged.
+
+**Estimated vs actual.**
+- Approved hours and cost are compared per contract line and per room. Costs are shown to finance only.
+- Contractor hours not linked to a line are flagged.
+- The template-accuracy view compares actual with estimated hours per service across completed projects. It is a suggestion only: the rate card and templates never change automatically.

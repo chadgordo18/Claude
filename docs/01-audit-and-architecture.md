@@ -36,7 +36,7 @@ Postgres (Supabase in production, embedded PGlite in the sandbox)
 - **Three database access modes** (`server/db.ts`):
   - `asUser(uid)` runs as role `authenticated` with the user's JWT claim, so RLS decides.
   - `system()` is used for pricing computations that need costs, always after an explicit `requireStaff` check, and output is cost-stripped for non-finance roles.
-  - `asAnon()` serves the client portal through one `security definer` function.
+  - `asAnon()` exists only for tests: migration 0003 removed the client portal, its token links and the portal function, and revoked every table from `anon`. Client acceptances are recorded by staff.
 - **PDFs** are rendered server-side with `pdf-lib`: standard fonts, no network, no paid service.
 
 ## 1.3 Database relationships
@@ -58,15 +58,15 @@ organizations ─┬─ memberships (user ↔ org, role; client role pinned to o
                │                        │                                   ├─ approval_records (immutable)
                │                        │                                   └─ client_access_links (token hash, expiry, revoke)
                │                        ├─ contract_lines (created at acceptance; immutable; deactivated if superseded)
-               │                        ├─ change_orders, tasks, time_entries, expenses            ← Phase 2
+               │                        ├─ change_orders, tasks, time_entries, expenses
                │                        ├─ furniture_products, product_specifications,
-               │                        │  fabrication_estimates, purchase_orders(+items), supplier_bills ← Phase 3
+               │                        │  fabrication_estimates, purchase_orders(+items), supplier_bills
                │                        └─ invoices ─┬─ invoice_lines (must trace to a contract line, change order or expense)
                │                                     ├─ invoice_time_entries (a time entry can be invoiced once)
-               │                                     └─ payment_allocations ── payments, credit_notes   ← Phase 2
+               │                                     └─ payment_allocations ── payments, credit_notes
                ├─ document_sequences (EST/INV/PO/CO numbers per kind and year)
                ├─ audit_events (append-only)
-               └─ attachments, notifications, ai_recommendations, automation_runs         ← Phases 2–5
+               └─ attachments, notifications, ai_recommendations, automation_runs
 ```
 
 **Key rules enforced in the database, not just the UI:**
@@ -82,7 +82,7 @@ organizations ─┬─ memberships (user ↔ org, role; client role pinned to o
 
 ## 1.4 Integration plan with the CRM (not executed)
 
-1. Apply `db/migrations/0001`–`0002` to the CRM's Supabase project in a **branch/preview database first**. They create only new `ow_*`-prefixed functions and new tables.
+1. Apply `db/migrations/0001`–`0003` to the CRM's Supabase project in a **branch/preview database first**. They create only new `ow_*`-prefixed functions and new tables.
 2. Add a bridge migration: create the Otherwell organization, and give the CRM's `admin` user an `owner` membership.
 3. Optionally backfill `clients` from `leads` with `source_lead_id`.
 4. Mount the web pages as routes in the CRM app, or deploy this app separately on the same Supabase auth. Set `OW_SANDBOX=0`, `SUPABASE_JWT_SECRET` and `DATABASE_URL`.
