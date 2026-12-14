@@ -15,6 +15,8 @@ interface Catalog {
   taxProfiles: TaxProfile[];
 }
 
+import { AgreementReview, Automations, BillingSettings } from "./SettingsExtra";
+
 export function SettingsPage({ session }: { session: Session }) {
   const { data, error, reload } = useLoad<Catalog>(() => api("/api/catalog"), []);
   const finance = !!session.membership?.canSeeCosts;
@@ -29,6 +31,9 @@ export function SettingsPage({ session }: { session: Session }) {
         {finance && <PricingSettings initial={data.settings} onSaved={reload} />}
         <TaxProfiles profiles={data.taxProfiles} finance={finance} onSaved={reload} />
         {finance && <RateHistory />}
+        <BillingSettings finance={finance} />
+        {finance && <Automations session={session} />}
+        <AgreementReview session={session} />
       </div>
     </>
   );

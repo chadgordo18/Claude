@@ -7,7 +7,22 @@ import { OverviewPage } from "./pages/Overview";
 import { ProjectPage, ProjectsPage } from "./pages/Projects";
 import { ServiceLibraryPage } from "./pages/ServiceLibrary";
 import { SettingsPage } from "./pages/Settings";
+import { AnalyticsPage } from "./pages/Analytics";
+import { InvoicesPage } from "./pages/Invoices";
+import { ProcurementPage } from "./pages/Procurement";
+import { TeamPage } from "./pages/Team";
+import { TimePage } from "./pages/Time";
+import { TopBar } from "./Shell";
 import { ErrorBanner, go, Loading, Toasts, useLoad, useRoute } from "./ui";
+
+function NoAccess({ what }: { what: string }) {
+  return (
+    <div className="card p-8">
+      <h1 className="h-serif text-2xl">{what}</h1>
+      <p className="mt-2 text-sm text-ink-2">Only the owner and the financial administrator can open this workspace.</p>
+    </div>
+  );
+}
 
 export interface Session {
   userId: string | null;
@@ -16,17 +31,17 @@ export interface Session {
   sandboxUsers: { id: string; name: string; role: string }[];
 }
 
-const NAV: { key: string; label: string; phase?: number }[] = [
+const NAV: { key: string; label: string; finance?: boolean }[] = [
   { key: "overview", label: "Overview" },
   { key: "clients", label: "Clients" },
   { key: "projects", label: "Projects" },
   { key: "estimates", label: "Estimates" },
-  { key: "time", label: "Time & Expenses", phase: 2 },
-  { key: "procurement", label: "Furniture & Procurement", phase: 3 },
-  { key: "invoices", label: "Invoices & Payments", phase: 2 },
-  { key: "team", label: "Team & Contractors", phase: 2 },
+  { key: "time", label: "Time & Expenses" },
+  { key: "procurement", label: "Furniture & Procurement" },
+  { key: "invoices", label: "Invoices & Payments", finance: true },
+  { key: "team", label: "Team & Contractors" },
   { key: "services", label: "Service Library" },
-  { key: "analytics", label: "Financial Analytics", phase: 5 },
+  { key: "analytics", label: "Financial Analytics" },
   { key: "settings", label: "Settings" },
 ];
 
@@ -68,19 +83,19 @@ export function App() {
       case "version": return <EstimateEditor versionId={route[1] ?? ""} session={s} key={route[1]} />;
       case "services": return <ServiceLibraryPage session={s} />;
       case "settings": return <SettingsPage session={s} />;
-      default: {
-        const n = NAV.find((x) => x.key === route[0]);
+      case "time": return <TimePage session={s} />;
+      case "procurement": return <ProcurementPage session={s} sub={route.slice(1)} />;
+      case "invoices":
+        return s.membership.canSeeCosts ? <InvoicesPage id={route[1]} key={route[1] ?? "list"} /> : <NoAccess what="Invoices and payments" />;
+      case "team": return <TeamPage session={s} />;
+      case "analytics": return <AnalyticsPage session={s} />;
+      default:
         return (
           <div className="card p-8">
-            <div className="text-[11px] font-semibold tracking-[0.14em] text-sage uppercase">Phase {n?.phase ?? "?"}</div>
-            <h1 className="h-serif mt-1 text-3xl">{n?.label ?? "Not found"}</h1>
-            <p className="mt-3 max-w-xl text-sm text-ink-2">
-              This workspace is built in Phase {n?.phase}. Its database tables and integrity rules already exist and are tested; the screens follow once Phase 1 pricing is
-              approved, per the implementation plan.
-            </p>
+            <h1 className="h-serif text-3xl">Not found</h1>
+            <p className="mt-3 text-sm text-ink-2">That page doesn't exist. <a className="underline" href="#/overview">Go to the overview.</a></p>
           </div>
         );
-      }
     }
   })();
 
@@ -95,12 +110,8 @@ export function App() {
           </a>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:overflow-visible" aria-label="Primary">
-          {NAV.map((n) =>
-            n.phase ? (
-              <a key={n.key} href={`#/${n.key}`} className="flex items-center justify-between rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-ink-2/70 hover:bg-sage-light">
-                {n.label} <span className="ml-2 text-[10px] text-sage">P{n.phase}</span>
-              </a>
-            ) : (
+          {NAV.filter((n) => !n.finance || s.membership?.canSeeCosts).map((n) =>
+            (
               <a
                 key={n.key}
                 href={`#/${n.key}`}
@@ -135,7 +146,10 @@ export function App() {
           </div>
         )}
       </aside>
-      <main className="min-w-0 px-4 py-6 sm:px-8 lg:py-10">{page}</main>
+      <main className="min-w-0 px-4 py-6 sm:px-8 lg:py-8">
+        {s.membership?.isStaff && <TopBar session={s} />}
+        {page}
+      </main>
       <Toasts />
     </div>
   );

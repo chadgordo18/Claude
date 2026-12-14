@@ -1,9 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { formatCents, parseCents } from "@domain/money";
 import { api } from "../api";
 import type { Session } from "../App";
-import { Badge, Empty, ErrorBanner, go, Loading, Modal, PageHeader, STATUS_TONE, toast, toastError, useLoad } from "../ui";
+import { Tabs } from "../kit";
+import { Badge, Empty, ErrorBanner, go, Loading, Modal, PageHeader, STATUS_TONE, toast, toastError, useLoad, useQuery } from "../ui";
 import { NewClient } from "./Clients";
+import { ChangeOrdersTab, CompletionTab, MilestonesTab, ScopeTab, TasksTab } from "./ProjectTabs";
+
+/** Tabs that live in another workspace jump there with the project preselected. */
+function RedirectTo({ path }: { path: string }) {
+  useEffect(() => void go(path), [path]);
+  return null;
+}
 
 export function ProjectsPage() {
   const { data, error, reload } = useLoad<any[]>(() => api("/api/projects"), []);
@@ -145,6 +153,8 @@ function NewProject({ onClose }: { onClose: () => void }) {
 }
 
 export function ProjectPage({ id, session }: { id: string; session: Session }) {
+  const q = useQuery();
+  const tab = q.get("tab") ?? "overview";
   const { data, error, reload } = useLoad<any>(() => api(`/api/projects/${id}`), [id]);
   const projects = useLoad<any[]>(() => api("/api/projects"), []);
   const [busy, setBusy] = useState(false);
@@ -170,6 +180,28 @@ export function ProjectPage({ id, session }: { id: string; session: Session }) {
         <button className="btn" disabled={busy} onClick={() => create("preliminary")}>Preliminary estimate</button>
         <button className="btn-primary" disabled={busy} onClick={() => create("proposal")}>New proposal</button>
       </PageHeader>
+      <Tabs
+        base={`projects/${id}`}
+        active={tab}
+        tabs={[
+          { key: "overview", label: "Overview" },
+          { key: "scope", label: "Approved scope" },
+          { key: "tasks", label: "Tasks" },
+          { key: "milestones", label: "Milestones" },
+          { key: "change-orders", label: "Change orders" },
+          { key: "furniture", label: "Furniture" },
+          { key: "actuals", label: "Estimated vs. actual" },
+          { key: "completion", label: "Completion", hidden: !session.membership?.canSeeCosts },
+        ]}
+      />
+      {tab === "scope" && <ScopeTab projectId={id} session={session} />}
+      {tab === "tasks" && <TasksTab projectId={id} />}
+      {tab === "milestones" && <MilestonesTab projectId={id} session={session} />}
+      {tab === "change-orders" && <ChangeOrdersTab projectId={id} session={session} />}
+      {tab === "furniture" && <RedirectTo path={`procurement?tab=selections&project=${id}`} />}
+      {tab === "actuals" && <RedirectTo path={`analytics?tab=actuals&project=${id}`} />}
+      {tab === "completion" && <CompletionTab projectId={id} session={session} status={p.status} />}
+      {tab === "overview" && (
       <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
         <section>
           <h2 className="h-serif mb-3 text-xl">Estimates and proposals</h2>
@@ -206,7 +238,7 @@ export function ProjectPage({ id, session }: { id: string; session: Session }) {
           {data.approvedScope.length > 0 && (
             <div className="card mt-6 p-4">
               <h3 className="h-serif text-lg">Approved scope</h3>
-              <p className="text-xs text-ink-2">Contract lines created from the accepted proposal. Changes require a change order (Phase 2).</p>
+              <p className="text-xs text-ink-2">Contract lines created from the accepted proposal. Changes require a change order.</p>
               <ul className="mt-2 text-sm">
                 {data.approvedScope.map((s: any) => (
                   <li key={s.bucket} className="flex justify-between py-1">
@@ -246,6 +278,7 @@ export function ProjectPage({ id, session }: { id: string; session: Session }) {
           {session.membership?.canSeeCosts && <p className="mt-3 text-xs text-ink-2">Intake answers are labelled as client-provided, not verified.</p>}
         </aside>
       </div>
+      )}
       {dup && (
         <Modal title="Duplicate estimate" onClose={() => setDup(null)}>
           <p className="mb-3 text-sm text-ink-2">Copies rooms, services, overrides, discounts and terms into a new draft using the current rate card. Fast path for returning clients and similar projects.</p>

@@ -99,9 +99,9 @@ export async function search(db: Db, userId: string, q: string): Promise<{ query
     await run("task", `SELECT t.id, t.name, t.status, t.project_id, p.name AS project FROM tasks t JOIN projects p ON p.id = t.project_id WHERE t.org_id = $1 AND t.name ILIKE $2 ORDER BY t.created_at DESC`,
       (r) => ({ id: r.id, title: r.name, subtitle: `${r.project} · ${r.status}`, link: `/projects/${r.project_id}?tab=tasks` }));
     await run("vendor", `SELECT id, name, kind FROM vendors WHERE org_id = $1 AND NOT archived AND (name ILIKE $2 OR contact_name ILIKE $2) ORDER BY name`,
-      (r) => ({ id: r.id, title: r.name, subtitle: r.kind, link: `/procurement/vendors?id=${r.id}` }));
+      (r) => ({ id: r.id, title: r.name, subtitle: r.kind, link: "/procurement?tab=vendors" }));
     await run("product", `SELECT id, name, sku, project_id FROM furniture_products WHERE org_id = $1 AND (name ILIKE $2 OR sku ILIKE $2) ORDER BY created_at DESC`,
-      (r) => ({ id: r.id, title: r.name, subtitle: [r.sku, r.project_id ? "Project item" : "Library"].filter(Boolean).join(" · "), link: `/procurement/furniture?id=${r.id}` }));
+      (r) => ({ id: r.id, title: r.name, subtitle: [r.sku, r.project_id ? "Project item" : "Library"].filter(Boolean).join(" · "), link: r.project_id ? `/procurement?tab=selections&project=${r.project_id}` : "/procurement?tab=library" }));
     await run("team_member", `SELECT id, name, role_code FROM team_members WHERE org_id = $1 AND name ILIKE $2 ORDER BY name`,
       (r) => ({ id: r.id, title: r.name, subtitle: r.role_code ?? "", link: `/team?id=${r.id}` }));
     if (m.canSeeCosts) {
@@ -301,7 +301,7 @@ export async function runAutomations(db: Db, opts: { orgId?: string } = {}) {
         await db.system(async (tx) => {
           await tx.query("UPDATE automation_runs SET status = 'failed', last_error = $2, updated_at = now() WHERE id = $1", [claimed.id, msg.slice(0, 1000)]);
           if (claimed.attempts >= MAX_ATTEMPTS) {
-            await notify(tx, rule.org_id, { kind: "automation_failed", title: `Automation “${def.label}” failed three times`, body: msg.slice(0, 500), urgency: 1, link: "/settings/automations", dedupeKey: `auto_failed:${rule.rule}:${ev.key}` });
+            await notify(tx, rule.org_id, { kind: "automation_failed", title: `Automation “${def.label}” failed three times`, body: msg.slice(0, 500), urgency: 1, link: "/settings?tab=automations", dedupeKey: `auto_failed:${rule.rule}:${ev.key}` });
           }
         });
         summary.failed++;

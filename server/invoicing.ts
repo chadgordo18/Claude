@@ -287,7 +287,7 @@ export async function markMilestoneReady(db: Db, userId: string, id: string, rea
     if (!ms.active || ms.status === "invoiced" || ms.status === "cancelled") throw conflict(`This milestone is ${ms.status}.`);
     await tx.query("UPDATE billing_milestones SET status = $2, ready_at = CASE WHEN $2 = 'ready' THEN now() END, ready_by = CASE WHEN $2 = 'ready' THEN $3::uuid END WHERE id = $1", [id, ready ? "ready" : "pending", m.userId]);
     await audit(tx, m, "billing_milestones", id, ready ? "milestone_ready" : "milestone_pending");
-    if (ready) await notify(tx, m.orgId, { kind: "milestone_ready", title: `Milestone ready to invoice: ${ms.label}`, entity: "billing_milestones", entityId: id, link: `/invoices?project=${ms.project_id}`, urgency: 2, dedupeKey: `milestone_ready:${id}` });
+    if (ready) await notify(tx, m.orgId, { kind: "milestone_ready", title: `Milestone ready to invoice: ${ms.label}`, entity: "billing_milestones", entityId: id, link: `/invoices?tab=new&project=${ms.project_id}`, urgency: 2, dedupeKey: `milestone_ready:${id}` });
     return { ok: true };
   });
 }

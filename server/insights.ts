@@ -448,29 +448,29 @@ async function actionQueue(tx: Tx, orgId: string, m: { isOwner: boolean; canSeeC
   };
   for (const r of await tx.query(
     `SELECT v.id, e.number, p.name FROM estimate_versions v JOIN estimates e ON e.id = v.estimate_id JOIN projects p ON p.id = e.project_id
-     WHERE v.org_id = $1 AND v.status = 'draft' AND v.requires_owner_approval AND v.owner_approval_id IS NULL`, [orgId])) add(1, "estimate_approval", `Approve pricing on ${r.number} (${r.name})`, `/estimates/${r.id}`, "owner", r.id);
+     WHERE v.org_id = $1 AND v.status = 'draft' AND v.requires_owner_approval AND v.owner_approval_id IS NULL`, [orgId])) add(1, "estimate_approval", `Approve pricing on ${r.number} (${r.name})`, `/version/${r.id}`, "owner", r.id);
   for (const r of await tx.query("SELECT po.id, po.number, v.name FROM purchase_orders po JOIN vendors v ON v.id = po.vendor_id WHERE po.org_id = $1 AND po.status = 'draft' AND EXISTS (SELECT 1 FROM purchase_order_items WHERE purchase_order_id = po.id)", [orgId]))
-    add(1, "po_approval", `Approve purchase order ${r.number} (${r.name})`, `/procurement?po=${r.id}`, "owner", r.id);
+    add(1, "po_approval", `Approve purchase order ${r.number} (${r.name})`, `/procurement/po/${r.id}`, "owner", r.id);
   const [fp] = await tx.query("SELECT count(*)::int AS n FROM furniture_products WHERE org_id = $1 AND approval_status = 'client_approved' AND NOT archived", [orgId]);
   if (fp!.n) add(2, "furniture_approval", `${fp!.n} client-approved selections await your purchase approval`, "/procurement?tab=selections", "owner");
   for (const r of await tx.query("SELECT b.id, b.bill_number, COALESCE(v.name, tm.name) AS party FROM supplier_bills b LEFT JOIN vendors v ON v.id = b.vendor_id LEFT JOIN team_members tm ON tm.id = b.team_member_id WHERE b.org_id = $1 AND b.status = 'open'", [orgId]))
     add(2, "bill_approval", `Approve bill ${r.bill_number} from ${r.party}`, "/procurement?tab=bills", "owner", r.id);
   for (const r of await tx.query("SELECT i.id, i.number, c.name, i.total_cents - i.paid_cents AS bal FROM invoices i JOIN clients c ON c.id = i.client_id WHERE i.org_id = $1 AND i.status = 'overdue' ORDER BY i.due_date", [orgId]))
-    add(1, "overdue_invoice", `Follow up: ${r.number} overdue (${r.name}, ${(num(r.bal) / 100).toFixed(2)} due)`, `/invoices?id=${r.id}`, "finance", r.id);
+    add(1, "overdue_invoice", `Follow up: ${r.number} overdue (${r.name}, ${(num(r.bal) / 100).toFixed(2)} due)`, `/invoices/${r.id}`, "finance", r.id);
   for (const r of await tx.query("SELECT bm.id, bm.label, p.name, p.id AS pid FROM billing_milestones bm JOIN projects p ON p.id = bm.project_id WHERE bm.org_id = $1 AND bm.active AND bm.status = 'ready'", [orgId]))
-    add(2, "milestone_ready", `Invoice milestone "${r.label}" (${r.name})`, `/invoices?project=${r.pid}`, "finance", r.id);
+    add(2, "milestone_ready", `Invoice milestone "${r.label}" (${r.name})`, `/invoices?tab=new&project=${r.pid}`, "finance", r.id);
   const [di] = await tx.query("SELECT count(*)::int AS n FROM invoices WHERE org_id = $1 AND status = 'draft'", [orgId]);
-  if (di!.n) add(3, "draft_invoices", `${di!.n} draft invoices to review and issue`, "/invoices?status=draft", "finance");
+  if (di!.n) add(3, "draft_invoices", `${di!.n} draft invoices to review and issue`, "/invoices?tab=invoices", "finance");
   const [ta] = await tx.query("SELECT count(*)::int AS n FROM time_entries WHERE org_id = $1 AND status = 'submitted'", [orgId]);
   if (ta!.n) add(2, "time_approval", `${ta!.n} time entries await approval`, "/time?tab=approvals", "manager");
   const [ea] = await tx.query("SELECT count(*)::int AS n FROM expenses WHERE org_id = $1 AND status = 'submitted'", [orgId]);
   if (ea!.n) add(2, "expense_approval", `${ea!.n} expenses await approval`, "/time?tab=expenses", "finance");
-  for (const r of await tx.query("SELECT co.id, co.number, p.name FROM change_orders co JOIN projects p ON p.id = co.project_id WHERE co.org_id = $1 AND co.status = 'submitted'", [orgId]))
-    add(3, "change_order", `Record the client's decision on ${r.number} (${r.name})`, `/projects/${r.id}`, "manager", r.id);
+  for (const r of await tx.query("SELECT co.id, co.number, p.name, p.id AS pid FROM change_orders co JOIN projects p ON p.id = co.project_id WHERE co.org_id = $1 AND co.status = 'submitted'", [orgId]))
+    add(3, "change_order", `Record the client's decision on ${r.number} (${r.name})`, `/projects/${r.pid}?tab=change-orders`, "manager", r.id);
   for (const r of await tx.query(
     `SELECT v.id, e.number, p.name, v.valid_until FROM estimate_versions v JOIN estimates e ON e.id = v.estimate_id JOIN projects p ON p.id = e.project_id
      WHERE v.org_id = $1 AND v.status = 'submitted' AND v.valid_until <= current_date + 7`, [orgId]))
-    add(String(r.valid_until) < today() ? 2 : 3, "proposal_expiry", `${r.number} (${r.name}) ${String(r.valid_until) < today() ? "expired" : "expires " + r.valid_until} — follow up`, `/estimates/${r.id}`, "staff", r.id);
+    add(String(r.valid_until) < today() ? 2 : 3, "proposal_expiry", `${r.number} (${r.name}) ${String(r.valid_until) < today() ? "expired" : "expires " + r.valid_until} — follow up`, `/version/${r.id}`, "staff", r.id);
   for (const r of await tx.query("SELECT n.title, n.link, n.entity_id FROM notifications n WHERE n.org_id = $1 AND n.kind IN ('budget','backorder') AND n.read_at IS NULL ORDER BY n.created_at DESC LIMIT 20", [orgId]))
     add(2, "alert", r.title, r.link || "/", "manager", r.entity_id);
   return items.sort((a, b) => a.urgency - b.urgency);

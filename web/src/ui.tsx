@@ -5,7 +5,7 @@ import { ApiError } from "./api";
 /* ───────── Routing (hash based, no dependency) ───────── */
 
 export function useRoute(): string[] {
-  const read = () => (window.location.hash.replace(/^#\/?/, "") || "overview").split("/");
+  const read = () => (window.location.hash.replace(/^#\/?/, "").split("?")[0] || "overview").split("/");
   const [r, setR] = useState(read);
   useEffect(() => {
     const on = () => setR(read());
@@ -15,6 +15,18 @@ export function useRoute(): string[] {
   return r;
 }
 export const go = (path: string) => (window.location.hash = `#/${path}`);
+
+/** Query parameters after the hash path, e.g. #/time?tab=approvals. */
+export function useQuery(): URLSearchParams {
+  const read = () => new URLSearchParams(window.location.hash.split("?")[1] ?? "");
+  const [q, setQ] = useState(read);
+  useEffect(() => {
+    const on = () => setQ(read());
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  return q;
+}
 
 /* ───────── Data loading ───────── */
 

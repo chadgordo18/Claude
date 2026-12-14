@@ -8,6 +8,8 @@ import {
   type RateCard, type Room, type RoomTemplate, type ServiceSelection, type ServiceTemplate, type TaxProfile, type Tier,
 } from "@domain/types";
 import { api, ApiError, openPdf } from "../api";
+import { PdfButtons } from "../kit";
+import { AiReviewPanel } from "./AiReview";
 import type { Session } from "../App";
 import {
   Badge, ErrorBanner, go, HoursInput, IntInput, Loading, Modal, MoneyInput, PageHeader, PercentInput, STATUS_TONE, toast, toastError, useLoad,
@@ -226,6 +228,7 @@ export function EstimateEditor({ versionId, session }: { versionId: string; sess
         <button className="btn" onClick={() => pdf("proposal", false)}>Preview PDF</button>
         <button className="btn" onClick={() => pdf("proposal", true)}>Download</button>
         {m.canSeeCosts && <button className="btn" onClick={() => pdf("internal", false)} title="Confidential: costs and margins">Internal report</button>}
+        {(version.status === "submitted" || version.status === "accepted") && version.kind !== "preliminary" && <PdfButtons path={`/api/estimate-versions/${versionId}/agreement/pdf`} label="Service agreement" />}
         {editable && <button className="btn-primary" onClick={() => setModal("submit")}>Issue proposal…</button>}
         {version.status === "submitted" && (
           <>
@@ -277,6 +280,7 @@ export function EstimateEditor({ versionId, session }: { versionId: string; sess
           <Issues issues={result.issues} />
           {data.scenarios && <Scenarios scenarios={data.scenarios} canSeeCosts={m.canSeeCosts} />}
           {editable && <Simulator ctx={ctx} result={result} settings={cat.settings} versionId={versionId} saved={saveState === "saved"} />}
+          {m.canSeeCosts && <AiReviewPanel versionId={versionId} />}
         </aside>
       </div>
 

@@ -25,7 +25,13 @@ const uuidQ = (c: Ctx, k: string) => {
 
 export function registerOperations(r: Router, db: Db, files: work.FileStore) {
   /* Settings */
-  r.get("/api/settings/billing", async (c) => db.system(async (tx) => work.billingSettings(tx, (await requireStaffM(tx, userOf(c))).orgId)));
+  r.get("/api/settings/billing", async (c) =>
+    db.system(async (tx) => {
+      const m = await requireStaffM(tx, userOf(c));
+      const [a] = await tx.query("SELECT agreement_reviewed_by, agreement_reviewed_on FROM pricing_settings WHERE org_id = $1", [m.orgId]);
+      return { ...(await work.billingSettings(tx, m.orgId)), agreementReviewedBy: a?.agreement_reviewed_by ?? "", agreementReviewedOn: a?.agreement_reviewed_on ?? null };
+    }),
+  );
   r.put("/api/settings/billing", async (c) => work.saveBillingSettings(db, userOf(c), await c.body()));
 
   /* Scope and tasks */
