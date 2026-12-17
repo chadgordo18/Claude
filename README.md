@@ -12,7 +12,7 @@ There is **no client portal**. The studio sends PDFs itself and records the clie
 
 ## Use it on your Mac (no technical knowledge needed)
 
-Download **"Otherwell Studio for Mac.zip"**, unzip it, and double-click **Open Otherwell Studio**. It runs privately on that Mac only, with no domain, no hosting and nothing to install. The step-by-step guide covers storage, backups and restore: [docs/MAC-GUIDE.md](docs/MAC-GUIDE.md).
+Download **"Otherwell Studio for Mac.zip"**, unzip it, drag the green **Otherwell Studio** app into Applications and then onto your Dock. It runs privately on that Mac only, with no domain, no hosting and nothing to install. The step-by-step guide covers storage, backups and restore: [docs/MAC-GUIDE.md](docs/MAC-GUIDE.md).
 
 To build the zip yourself: `scripts/package-mac.sh` (writes to `release/`).
 

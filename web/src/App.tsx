@@ -150,6 +150,7 @@ export function App() {
             ),
           )}
         </nav>
+        {s.local && <QuitButton />}
         {s.sandbox && (
           <div className="mx-3 mt-4 rounded-lg border border-dashed border-sage-2 p-3 lg:absolute lg:right-3 lg:bottom-4 lg:left-0">
             <label className="label" htmlFor="sandbox-user">Sandbox: viewing as</label>
@@ -178,6 +179,40 @@ export function App() {
         <PageBoundary key={route.join("/")}>{page}</PageBoundary>
       </main>
       <Toasts />
+    </div>
+  );
+}
+
+/** Private Mac app: closes the app (its records are saved as you go). */
+function QuitButton() {
+  const [closed, setClosed] = useState(false);
+  if (closed) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-ivory p-8 text-center">
+        <div>
+          <div className="h-serif text-3xl">Otherwell Studio is closed</div>
+          <p className="mt-3 text-ink-2">Everything is saved. You can close this window.</p>
+          <p className="mt-1 text-sm text-ink-2">To open it again, click Otherwell Studio in your Dock.</p>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="mx-3 mt-4 lg:absolute lg:right-3 lg:bottom-4 lg:left-0">
+      <button
+        className="btn w-full"
+        onClick={async () => {
+          if (!window.confirm("Quit Otherwell Studio? Everything is saved.")) return;
+          try {
+            await api("/api/local/quit", { body: {} });
+          } catch {
+            /* the app may close before replying */
+          }
+          setClosed(true);
+        }}
+      >
+        Quit Otherwell Studio
+      </button>
     </div>
   );
 }

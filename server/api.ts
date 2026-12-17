@@ -47,7 +47,7 @@ const uuidParam = (v: string | undefined) => {
   return v;
 };
 
-export function buildApi(db: Db, opts: { sandbox: boolean; files?: FileStore; local?: boolean }) {
+export function buildApi(db: Db, opts: { sandbox: boolean; files?: FileStore; local?: boolean; onQuit?: () => void }) {
   const r = new Router();
   registerOperations(r, db, opts.files ?? memoryFileStore());
   registerProcurement(r, db);
@@ -306,6 +306,12 @@ export function buildApi(db: Db, opts: { sandbox: boolean; files?: FileStore; lo
   r.delete("/api/estimates/:id", (c) => cleanup.deleteEstimate(db, user(c), c.params.id ?? ""));
   r.delete("/api/clients/:id", (c) => cleanup.deleteClient(db, user(c), c.params.id ?? ""));
   if (opts.local) {
+    // Private Mac mode only: the Quit button. The reply is sent first, then the app closes cleanly.
+    r.post("/api/local/quit", async (c) => {
+      user(c);
+      setTimeout(() => opts.onQuit?.(), 300);
+      return { ok: true };
+    });
     // Private Mac mode only. The app backs everything up each time it opens, so this can be undone.
     r.post("/api/local/erase-everything", async (c) => {
       const b = (await c.body()) as { confirm?: unknown } | null;

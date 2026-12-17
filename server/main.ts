@@ -34,7 +34,7 @@ if (SANDBOX) {
 }
 
 // Local file storage for receipts and attachments (swap for object storage in production).
-const api = buildApi(db, { sandbox: SANDBOX, local: LOCAL, files: localFileStore(process.env.FILE_STORAGE_DIR ?? path.join(DATA_DIR, "files")) });
+const api = buildApi(db, { sandbox: SANDBOX, local: LOCAL, onQuit: () => void shutdown(), files: localFileStore(process.env.FILE_STORAGE_DIR ?? path.join(DATA_DIR, "files")) });
 const WEB = path.join(ROOT, "dist/web");
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
 

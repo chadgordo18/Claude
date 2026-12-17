@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds "Otherwell Studio for Mac.zip": a self-contained app folder for macOS (Apple silicon and Intel).
+# Builds "Otherwell Studio for Mac.zip": a self-contained Otherwell Studio.app for the Dock (Apple silicon and Intel).
 # Nothing needs installing on the Mac. Usage: scripts/package-mac.sh [output-dir]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -7,8 +7,10 @@ REPO="$(pwd)"
 OUT_DIR="${1:-$REPO/release}"
 NODE_VERSION="${NODE_VERSION:-v22.24.0}"
 WORK="$(mktemp -d)"
-APP="$WORK/Otherwell Studio"
-mkdir -p "$APP/server" "$APP/dist" "$APP/node_modules/@electric-sql" "$APP/runtime" "$OUT_DIR"
+ROOT_DIR="$WORK/Otherwell Studio"
+BUNDLE="$ROOT_DIR/Otherwell Studio.app"
+APP="$BUNDLE/Contents/Resources/app"
+mkdir -p "$BUNDLE/Contents/MacOS" "$APP/server" "$APP/dist" "$APP/node_modules/@electric-sql" "$APP/runtime" "$OUT_DIR"
 
 npm run build >/dev/null
 
@@ -35,8 +37,13 @@ for arch in arm64 x64; do
   tar -xzf "$f" -C "$APP/runtime/$arch" --strip-components=2 "node-$NODE_VERSION-darwin-$arch/bin/node"
   rm "$f"
 done
-cp "$REPO/mac/"*.command "$REPO/mac/START HERE.txt" "$APP/"
-chmod +x "$APP/"*.command "$APP/runtime/"*/node
+# The Mac app bundle: launcher, icon and description.
+cp "$REPO/mac/app-launcher.sh" "$BUNDLE/Contents/MacOS/Otherwell Studio"
+cp "$REPO/mac/Info.plist" "$BUNDLE/Contents/Info.plist"
+cp "$REPO/mac/AppIcon.icns" "$BUNDLE/Contents/Resources/AppIcon.icns"
+printf 'APPL????' > "$BUNDLE/Contents/PkgInfo"
+cp "$REPO/mac/Restore a backup.command" "$REPO/mac/START HERE.txt" "$ROOT_DIR/"
+chmod +x "$BUNDLE/Contents/MacOS/Otherwell Studio" "$ROOT_DIR/"*.command "$APP/runtime/"*/node
 
 rm -f "$OUT_DIR/Otherwell Studio for Mac.zip"
 (cd "$WORK" && zip -qry "$OUT_DIR/Otherwell Studio for Mac.zip" "Otherwell Studio")

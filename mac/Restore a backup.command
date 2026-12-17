@@ -6,7 +6,7 @@ DATA_DIR="$HOME/Library/Application Support/Otherwell Studio"
 BACKUP_DIR="$HOME/Documents/Otherwell Studio Backups"
 
 if curl -fs "http://localhost:8787/api/health" 2>/dev/null | grep -q otherwell; then
-  echo "Otherwell Studio is open. Close its window first, then run this again."
+  echo "Otherwell Studio is open. Click \"Quit Otherwell Studio\" in the app first, then run this again."
   read -r -p "Press Return to close."
   exit 1
 fi

@@ -23,7 +23,7 @@ Paste this file's contents (or point Claude at it) when starting a new session o
 - The live Lovable CRM ("Studio Wellness Outreach") is read-only. Do not modify it.
 
 ## How the owner uses it today
-The owner uses it as a **private Mac app**. `scripts/package-mac.sh` builds `release/Otherwell Studio for Mac.zip`: a bundled server, Node runtimes for Apple silicon and Intel, and double-click launch and restore scripts. It runs in `OW_MODE=local` (one owner, 127.0.0.1 only, Host-header check). Data lives in `~/Library/Application Support/Otherwell Studio`. Each launch backs up to `~/Documents/Otherwell Studio Backups`, keeping the newest 30. User guide: `docs/MAC-GUIDE.md`.
+The owner uses it as a **private Mac app**. `scripts/package-mac.sh` builds `release/Otherwell Studio for Mac.zip`: a bundled server, Node runtimes for Apple silicon and Intel, and an Otherwell Studio.app for the Dock (launcher script, icon, in-app Quit button) plus a restore script. It runs in `OW_MODE=local` (one owner, 127.0.0.1 only, Host-header check). Data lives in `~/Library/Application Support/Otherwell Studio`. Each launch backs up to `~/Documents/Otherwell Studio Backups`, keeping the newest 30. User guide: `docs/MAC-GUIDE.md`.
 
 ## Open items
 - Online version (only if the owner asks): Supabase sign-in, owner invitations, files in Postgres, and a free Render address. Nothing has been built for this yet.

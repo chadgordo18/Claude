@@ -8,55 +8,49 @@ Otherwell Studio is a private app that lives on your Mac. It opens in your web b
 - No other computer or phone can open it, even on your Wi-Fi.
 - Nothing you type into it leaves your Mac.
 
-You don't need to install anything else. Everything the app needs is inside its folder.
+You don't need to install anything else. Everything the app needs is inside it.
 
 ---
 
-## 1. Get it onto your Mac (one time, about 5 minutes)
+## 1. Get it onto your Mac and into your Dock (one time, about 5 minutes)
 
-1. **Download** the file named **"Otherwell Studio for Mac.zip"** (about 85 MB). It usually lands in your **Downloads** folder.
-2. **Double-click the zip file.** Your Mac unpacks it into a folder called **"Otherwell Studio"**.
-3. **Move that folder somewhere permanent.** Dragging it into **Documents** or **Applications** is good. Don't leave it in Downloads, where it's easy to delete by accident.
+1. **Download** **"Otherwell Studio for Mac.zip"** (about 85 MB). It usually lands in your **Downloads** folder.
+2. **Double-click the zip.** You get a folder called **Otherwell Studio** containing:
 
-Inside the folder you'll see:
+   | Item | What it is |
+   |---|---|
+   | **Otherwell Studio** (green icon) | The app itself. |
+   | **Restore a backup** | Only for emergencies. See section 5. |
+   | **START HERE.txt** | A short version of this guide. |
 
-| File | What it does |
-|---|---|
-| **Open Otherwell Studio** | Starts the app. This is the one you'll use every day. |
-| **Restore a backup** | Only for emergencies. See section 5. |
-| **START HERE.txt** | A short version of this guide. |
-| Other folders | The app's insides. Leave them alone. |
+3. **Drag the green Otherwell Studio app into Applications.** In Finder, Applications is in the sidebar on the left.
+4. **Open it once from Applications** by double-clicking it.
 
-> Tip: to put it in your Dock, drag **Open Otherwell Studio** onto the right side of the Dock, next to the Trash.
+   The first time, your Mac may say it *"can't be opened"* or that *"Apple could not verify"* it. Apple says this about every app that doesn't come from the App Store. To allow it once:
+   1. Click **Done** (or **OK**).
+   2. Open **Apple menu  → System Settings → Privacy & Security**.
+   3. Scroll down and click **Open Anyway** next to Otherwell Studio.
+   4. Enter your Mac password or use Touch ID, then click **Open**.
+
+5. **Put it in your Dock.** Drag the Otherwell Studio icon from Applications down onto the Dock, the bar at the bottom of your screen. Or, while it's open, right-click its Dock icon → **Options** → **Keep in Dock**.
+
+Keep the **Restore a backup** file somewhere you can find it, such as your Documents folder.
 
 ---
 
 ## 2. Open it
 
-1. **Double-click "Open Otherwell Studio".**
-2. A small black or white text window (called *Terminal*) appears. After a few seconds, the app opens in your browser.
-3. **Leave the text window open while you work.** It's the engine. You can hide it out of the way, but don't close it.
-
-### The first time only: your Mac may block it
-
-Apple shows a warning for any app that doesn't come from the App Store. It may say the file "can't be opened", is from an "unidentified developer", or that "Apple could not verify" it. This is expected. To allow it once:
-
-1. Click **Done** (or **OK**) on the warning.
-2. Open the **Apple menu ** → **System Settings** → **Privacy & Security**.
-3. Scroll down. Next to *"Open Otherwell Studio" was blocked*, click **Open Anyway**.
-4. Enter your Mac password or use Touch ID, then click **Open**.
-
-On older Macs, you can instead right-click the file, choose **Open**, then click **Open** again.
-
-You won't see this again.
+**Click Otherwell Studio in your Dock.**
+- After a few seconds, it opens in its own browser window. If you use Google Chrome, it opens as a clean app window; otherwise it opens in your usual browser.
+- Clicking the Dock icon again while it's running just brings the window back.
 
 ---
 
-## 3. Stop it
+## 3. Close it
 
-**Close the text window** (click the red dot in its corner). If it asks *"Do you want to terminate running processes?"*, click **Terminate**. That's safe: the app saves as you go and shuts down cleanly.
+Click **Quit Otherwell Studio** at the bottom left of the app. Everything is saved as you go.
 
-The browser tab will stop working once the app is closed. That's normal. Double-click **Open Otherwell Studio** to start again.
+If you only close the browser window, the app keeps running quietly in the background, which is harmless. Click the Dock icon to bring it back. Shutting down or restarting your Mac also closes it safely.
 
 ---
 
@@ -89,7 +83,7 @@ To see the hidden Library folder: in Finder, hold the **Option** key and click t
 - **iCloud Drive:** System Settings → your name → iCloud → iCloud Drive → turn on **Desktop & Documents Folders**. Your backups then copy to iCloud automatically.
 
 **To go back to an earlier backup** (if something went wrong):
-1. **Close** the app's text window.
+1. Click **Quit Otherwell Studio** in the app.
 2. Double-click **Restore a backup**.
 3. Pick the backup you want (they're named by date and time).
 4. Type **yes** and press Return.
@@ -128,16 +122,17 @@ The app is for you, the owner. Contractor and staff roles are for the online ver
 
 | What you see | What to do |
 |---|---|
-| The browser says *"can't connect"* or *"site can't be reached"* | The app isn't running. Double-click **Open Otherwell Studio**. |
-| The text window says *"Another program is using port 8787"* | Restart your Mac, then open the app again. |
-| You double-click and nothing seems to happen | Look for the text window behind other windows. Or open your browser and type **localhost:8787** in the address bar. |
+| The browser says *"can't connect"* or *"site can't be reached"* | The app isn't running. Click Otherwell Studio in your Dock. |
+| A message says *another program is using port 8787* | Restart your Mac, then open the app again. |
+| You click the Dock icon and nothing seems to happen | Wait 10 seconds. Then open your browser and type **localhost:8787** in the address bar. |
+| A message says the app *didn't start* | Try again after a minute. If it keeps happening, send me the file **Otherwell Studio.log** from your Library → Logs folder. |
 | A screen says *"Something went wrong"* | Click to another page and back. Nothing was changed. If it keeps happening, take a screenshot. |
 | You think you deleted something important | Use **Restore a backup** (section 5). |
 
 **Updating to a new version:**
-1. Close the app.
-2. Delete the old **Otherwell Studio** folder.
-3. Unzip the new one and put it in the same place.
+1. Click **Quit Otherwell Studio** in the app.
+2. Unzip the new download.
+3. Drag the new **Otherwell Studio** app into Applications and choose **Replace**. Your Dock icon keeps working.
 
 Your records and backups are kept elsewhere, so they stay.
 
