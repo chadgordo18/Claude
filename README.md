@@ -10,6 +10,12 @@ This repository is a **sandbox implementation**. It mirrors the stack of the exi
 
 There is **no client portal**. The studio sends PDFs itself and records the client's acceptance or decision in the app (name, email, note and the document hash).
 
+## Use it on your Mac (no technical knowledge needed)
+
+Download **"Otherwell Studio for Mac.zip"**, unzip it, and double-click **Open Otherwell Studio**. It runs privately on that Mac only, with no domain, no hosting and nothing to install. The step-by-step guide covers storage, backups and restore: [docs/MAC-GUIDE.md](docs/MAC-GUIDE.md).
+
+To build the zip yourself: `scripts/package-mac.sh` (writes to `release/`).
+
 ## Workspaces
 
 | Workspace | Who | What you can do |
@@ -80,13 +86,15 @@ To reset the sandbox, stop the server and delete `.data/`.
 | `ANTHROPIC_API_KEY` | **Optional, paid.** Enables the AI review button, which also needs the owner to switch it on. Without it, the built-in checks still work. Server-side only. |
 | `AI_REVIEW_MODEL` | Optional model override for AI review |
 | `PORT` | Default 8787 |
+| `OW_MODE=local` | Private single-owner mode used by the Mac app: no sign-in, listens on this computer only, no sample data |
+| `OW_DATA_DIR` | Where the embedded database and files live (default `.data/`) |
 
 `db/local/0000_supabase_shim.sql` only emulates Supabase's `auth` schema locally. **Never apply it to Supabase.**
 
 ## Tests
 
 ```bash
-npm test                                                         # 136 tests: engine, DB, billing, procurement, PDFs, analytics
+npm test                                                         # 139 tests: engine, DB, billing, procurement, PDFs, analytics
 DB_TEST_URL=postgres://…/empty_db npx vitest run tests/db.test.ts       # DB suite on a real Postgres
 TEST_DATABASE_URL=postgres://…/empty_db npx vitest run tests/concurrency.test.ts
 ```
@@ -113,3 +121,4 @@ docs/         architecture, formulas, security, acceptance tests, review flags
 4. [Acceptance tests and status](docs/04-acceptance-tests.md)
 5. [Items needing legal, accounting, tax or paid-service review](docs/05-review-flags.md)
 6. [Handoff notes for a new session](docs/HANDOFF.md)
+7. [Using it on your Mac](docs/MAC-GUIDE.md)

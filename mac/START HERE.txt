@@ -1,0 +1,37 @@
+OTHERWELL STUDIO — HOW TO USE IT ON THIS MAC
+============================================
+
+OPEN THE APP
+  Double-click "Open Otherwell Studio".
+  A small black window opens, then the app opens in your web browser.
+  Keep the black window open while you work. Close it to stop the app.
+
+  The very first time, your Mac may say the file "can't be opened" or is from an
+  "unidentified developer". That is normal for apps that don't come from the App Store:
+    1. Click "Done" (or "OK").
+    2. Open System Settings > Privacy & Security, scroll down, and click "Open Anyway"
+       next to "Open Otherwell Studio". Enter your Mac password if asked.
+    (On older Macs: right-click the file, choose Open, then click Open.)
+  You only have to do this once.
+
+WHERE YOUR INFORMATION IS KEPT
+  Only on this Mac. Nothing is sent to the internet, and no other computer can open the app.
+  Your records:  your home folder > Library > Application Support > Otherwell Studio
+  Your backups:  Documents > Otherwell Studio Backups
+  (You never need to open the records folder yourself.)
+
+BACKUPS
+  Every time you open the app, it first saves a backup in Documents > Otherwell Studio Backups.
+  The newest 30 are kept. If your Mac backs up Documents (Time Machine or iCloud Drive's
+  "Desktop & Documents" option), these backups are copied off the Mac too. Please turn one of those on.
+
+  To go back to an earlier backup: close the app, double-click "Restore a backup",
+  pick the backup, and type yes. Your current information is set aside, not deleted.
+
+UPDATING THE APP
+  Replace this folder with the new version. Your records are kept separately, so they stay.
+
+GOOD TO KNOW
+  - Don't move or rename the files inside this folder.
+  - The app address is http://localhost:8787 . It only works on this Mac while the black window is open.
+  - Don't upload patient or medical information.
