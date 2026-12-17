@@ -28,7 +28,7 @@ To build the zip yourself: `scripts/package-mac.sh` (writes to `release/`).
 | **Invoices & Payments** | Finance | Generate from billables (milestones, approved time, retainers, reimbursable expenses, change orders), idempotently. Issue, void, invoice PDF. Record payments and deposits held on account, apply funds, receipts, credit notes and refunds. Receivables aging and monthly client statements. |
 | **Team & Contractors** | Staff; compensation to finance | Capacity and workload. Dated cost basis per person. Classification is recorded by the owner only, never inferred. Contractor hours summary (not payroll). |
 | **Financial Analytics** | Finance (actuals to managers without costs) | Dashboard, estimated-vs-actual by line and by room, service-template feedback, profitability and reconciliation PDFs, CSV exports (10 kinds), and a sales-tax summary by jurisdiction. |
-| **Settings** | Owner and finance | Billing defaults, tax profiles, automations (off until the owner enables each), and the service-agreement legal review record. |
+| **Settings** | Owner and finance | Billing defaults, tax profiles, sales-tax rates by ZIP code (free state rate files imported each January and July, with reminders), automations (off until the owner enables each), and the service-agreement legal review record. |
 
 The top bar has global search (results limited to what the person may see), quick-create and an alerts bell. Contractors see only Time & Expenses and pick from open projects without client names.
 

@@ -16,6 +16,7 @@ interface Catalog {
 }
 
 import { AgreementReview, Automations, BillingSettings, StartFresh } from "./SettingsExtra";
+import { SalesTaxByZip } from "./SalesTax";
 
 export function SettingsPage({ session }: { session: Session }) {
   const { data, error, reload } = useLoad<Catalog>(() => api("/api/catalog"), []);
@@ -29,6 +30,7 @@ export function SettingsPage({ session }: { session: Session }) {
       <div className="space-y-6">
         <RateCardEditor card={data.rateCard} finance={finance} onSaved={reload} />
         {finance && <PricingSettings initial={data.settings} onSaved={reload} />}
+        <SalesTaxByZip finance={finance} />
         <TaxProfiles profiles={data.taxProfiles} finance={finance} onSaved={reload} />
         {finance && <RateHistory />}
         <BillingSettings finance={finance} />

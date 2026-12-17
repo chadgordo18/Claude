@@ -2,7 +2,7 @@
 
 Status key: ✅ means automated and passing. Every scenario is now ✅.
 
-Run with `npm test`: 139 tests in 11 files (138 pass, and 1 is skipped unless `TEST_DATABASE_URL` is set). Earlier, the DB suite also passed on real PostgreSQL 16 via `DB_TEST_URL`; it has not been re-run against real Postgres since the billing, procurement and analytics work (see below).
+Run with `npm test`: 152 tests in 13 files (151 pass, and 1 is skipped unless `TEST_DATABASE_URL` is set). Earlier, the DB suite also passed on real PostgreSQL 16 via `DB_TEST_URL`; it has not been re-run against real Postgres since the billing, procurement and analytics work (see below).
 
 Note: the newer test files (`billing.test.ts`, `insights.test.ts`) use the V2.0 specification's numbering in some `describe` names. This table keeps the original numbering.
 

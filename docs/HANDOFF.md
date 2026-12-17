@@ -25,6 +25,8 @@ Paste this file's contents (or point Claude at it) when starting a new session o
 ## How the owner uses it today
 The owner uses it as a **private Mac app**. `scripts/package-mac.sh` builds `release/Otherwell Studio for Mac.zip`: a bundled server, Node runtimes for Apple silicon and Intel, and an Otherwell Studio.app for the Dock (launcher script, icon, in-app Quit button) plus a restore script. It runs in `OW_MODE=local` (one owner, 127.0.0.1 only, Host-header check). Data lives in `~/Library/Application Support/Otherwell Studio`. Each launch backs up to `~/Documents/Otherwell Studio Backups`, keeping the newest 30. User guide: `docs/MAC-GUIDE.md`.
 
+Sales tax by ZIP code (migration 0004, `server/salestax.ts`, `src/domain/zipRates.ts`, `web/src/pages/SalesTax.tsx`): projects carry `site_zip`. The owner imports one CSV per state (Avalara free-table columns; headers are matched loosely) each January and July. `taxRateStatus` flags due states, project ZIPs with no rate, and ZIP tax profiles behind the table. Applying a rate creates or updates the profile "ZIP 12345 · City, ST", which is audited. It never touches issued snapshots.
+
 ## Open items
 - Online version (only if the owner asks): Supabase sign-in, owner invitations, files in Postgres, and a free Render address. Nothing has been built for this yet.
 - Run the DB suites against real Postgres (`DB_TEST_URL`, `TEST_DATABASE_URL`).

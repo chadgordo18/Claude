@@ -39,6 +39,7 @@ import { registerProcurement } from "./routes/procurement";
 import { SANDBOX_USERS } from "./sandbox";
 import { memoryFileStore, type FileStore } from "./work";
 import * as cleanup from "./cleanup";
+import * as salestax from "./salestax";
 import { setupLocalStudio } from "./local";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -52,6 +53,14 @@ export function buildApi(db: Db, opts: { sandbox: boolean; files?: FileStore; lo
   registerOperations(r, db, opts.files ?? memoryFileStore());
   registerProcurement(r, db);
   registerInsights(r, db);
+
+  /* ───────── Sales tax by ZIP code ───────── */
+  r.get("/api/tax-rates/status", (c) => salestax.taxRateStatus(db, user(c)));
+  r.post("/api/tax-rates/import", async (c) => salestax.importRateFiles(db, user(c), await c.body(40_000_000)));
+  r.get("/api/tax-rates/zip/:zip", (c) => salestax.lookupZip(db, user(c), c.params.zip ?? ""));
+  r.post("/api/tax-rates/zip/:zip/apply", (c) => salestax.applyZipRate(db, user(c), c.params.zip ?? ""));
+  r.post("/api/tax-rates/apply-all", (c) => salestax.applyAllZipRates(db, user(c)));
+  r.put("/api/projects/:id/zip", async (c) => salestax.setProjectZip(db, user(c), uuidParam(c.params.id), await c.body()));
 
   const user = (c: Ctx) => {
     if (!c.userId) throw new HttpError(401, "Sign in to continue.");
@@ -265,9 +274,9 @@ export function buildApi(db: Db, opts: { sandbox: boolean; files?: FileStore; lo
       const [client] = await tx.query("SELECT id FROM clients WHERE id = $1", [b.clientId]);
       if (!client) throw notFound("Client not found");
       const [row] = await tx.query(
-        `INSERT INTO projects (org_id, client_id, name, location, facility_type, construction_type, complexity, budget_cents, target_opening, desired_completion, intake, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id`,
-        [m.orgId, b.clientId, b.name, b.location, b.facilityType, b.intake.existingVsNew, b.complexity, b.intake.budgetCents, b.intake.targetOpening, b.intake.desiredCompletion, JSON.stringify(b.intake), m.userId],
+        `INSERT INTO projects (org_id, client_id, name, location, facility_type, construction_type, complexity, budget_cents, target_opening, desired_completion, intake, created_by, site_zip)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+        [m.orgId, b.clientId, b.name, b.location, b.facilityType, b.intake.existingVsNew, b.complexity, b.intake.budgetCents, b.intake.targetOpening, b.intake.desiredCompletion, JSON.stringify(b.intake), m.userId, b.siteZip || null],
       );
       return row;
     });

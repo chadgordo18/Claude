@@ -1,5 +1,6 @@
 import { formatCents } from "@domain/money";
 import { api } from "../api";
+import { SalesTaxReminder } from "./SalesTax";
 import type { Session } from "../App";
 import { Badge, ErrorBanner, Loading, PageHeader, useLoad } from "../ui";
 
@@ -40,6 +41,7 @@ export function OverviewPage({ session }: { session: Session }) {
         <a className="btn" href="#/clients">New client</a>
         <a className="btn-primary" href="#/projects">New project</a>
       </PageHeader>
+      {fin && <SalesTaxReminder />}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Metric label="Active projects" value={String(m.activeProjects)} href="#/projects" />
         <Metric label="In pipeline" value={String(m.pipelineProjects)} href="#/projects" note="Intake, estimating or proposed" />

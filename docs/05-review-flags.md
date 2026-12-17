@@ -13,7 +13,8 @@ Nothing built requires a paid service. The only paid option is AI review, and it
 ## Tax review (CPA or sales-tax advisor)
 - Taxability of design services, furniture resale, fabrication, installation, shipping and reimbursables varies by state and locality. The sandbox profile is an **example at 0%**. Create real profiles with the verified rate, the taxable classes and the source.
 - If you resell furniture, confirm seller's-permit and resale-certificate requirements.
-- Automated rate lookup (e.g. Avalara, TaxJar) is optional and **paid**. It is not needed for manual profiles.
+- **ZIP-code rates.** Rates come from free state ZIP-code rate tables (e.g. Avalara's free downloads, which may ask for a sign-up) that the owner imports each January and July. The app shows the table's period and import date, and flags states that are due. These are **estimates by ZIP code**: some ZIP codes span several taxing jurisdictions, so confirm the rate for the exact address on large purchases. The tables give rates only, not which items are taxable; set taxable classes per state with a CPA. New ZIP profiles default to merchandise and fabrication taxable.
+- Automated live rate lookup by street address (Avalara AvaTax, TaxJar) is optional and **paid**. It is not built.
 
 ## Accounting review
 - Revenue recognition for deposits, retainers and allowances. Deposits are held as unapplied funds until applied. Also decide whether studio-resale goods are gross or net revenue (`studio_resale` vs `studio_disclosed`).
@@ -32,7 +33,7 @@ Nothing built requires a paid service. The only paid option is AI review, and it
 | Email delivery of invoices and documents | Not built. The studio downloads PDFs and sends them itself. | Resend / Postmark / Supabase SMTP | usually paid beyond the free tier |
 | Certified e-signature | Not built | DocuSign, Dropbox Sign | yes |
 | Accounting sync | Not built (CSV exports instead) | QuickBooks Online / Xero API | plan-dependent |
-| Automated sales-tax rates | Not built (manual tax profiles) | Avalara, TaxJar | yes |
+| Automated sales-tax rates | ZIP-code rates are built from free rate files imported twice a year. Live lookup by street address is not built. | Avalara AvaTax, TaxJar | yes (live lookup only) |
 | File storage and virus scanning | Local disk in the sandbox | Supabase Storage + a scanning service | plan-dependent |
 
 Nothing is sent externally. Automations only prepare internal drafts and alerts, and each is off until the owner enables it.

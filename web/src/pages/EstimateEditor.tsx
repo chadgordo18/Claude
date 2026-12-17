@@ -8,6 +8,7 @@ import {
   type RateCard, type Room, type RoomTemplate, type ServiceSelection, type ServiceTemplate, type TaxProfile, type Tier,
 } from "@domain/types";
 import { api, ApiError, openPdf } from "../api";
+import { ZipTaxHelper } from "./SalesTax";
 import { PdfButtons } from "../kit";
 import { AiReviewPanel } from "./AiReview";
 import type { Session } from "../App";
@@ -188,7 +189,7 @@ export function EstimateEditor({ versionId, session }: { versionId: string; sess
   const issuesByRef = new Map<string, Issue[]>();
   for (const i of result.issues) if (i.ref) issuesByRef.set(i.ref, [...(issuesByRef.get(i.ref) ?? []), i]);
   const svcById = new Map(cat.services.map((s) => [s.id, s]));
-  const ctx: EditorCtx = { draft, update, editable, lineById, issuesByRef, svcById, cat, canSeeCosts: m.canSeeCosts };
+  const ctx: EditorCtx = { draft, update, editable, lineById, issuesByRef, svcById, cat, canSeeCosts: m.canSeeCosts, projectId: version.projectId, reloadCatalog: catalog.reload };
   const rateOutdated = version.rateCardVersionId !== cat.rateCard.versionId;
 
   const act = async (fn: () => Promise<unknown>, okMsg?: string) => {
@@ -357,6 +358,8 @@ function SaveIndicator({ state }: { state: SaveState }) {
 /* ───────── Shared editor context ───────── */
 
 interface EditorCtx {
+  projectId: string;
+  reloadCatalog: () => void;
   draft: DraftInputs;
   update: (fn: (d: DraftInputs) => DraftInputs) => void;
   editable: boolean;
@@ -414,6 +417,16 @@ function SetupCard({ ctx }: { ctx: EditorCtx }) {
             <option value="">None selected — tax not calculated</option>
             {cat.taxProfiles.map((t) => <option key={t.id} value={t.id}>{t.name} ({formatPpm(t.ratePpm, 3)})</option>)}
           </select>
+          <ZipTaxHelper
+            projectId={ctx.projectId}
+            selectedId={draft.taxProfileId ?? null}
+            editable={editable}
+            finance={ctx.canSeeCosts}
+            onUse={(id) => {
+              ctx.reloadCatalog();
+              update((d) => ({ ...d, taxProfileId: id }));
+            }}
+          />
           <p className="mt-1 text-[11px] text-ink-2">Rates and taxability must be verified for the project location by a qualified tax professional.</p>
         </div>
       </div>

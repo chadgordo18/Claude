@@ -103,6 +103,26 @@ Your information from just before the restore isn't deleted. It's kept in **Docu
 
 The app is for you, the owner. Contractor and staff roles are for the online version (see section 8).
 
+### Sales tax by ZIP code (twice a year: January and July)
+
+Sales-tax rates change, mostly on January 1 and July 1. The app keeps a rate for every ZIP code in the states you work in, and it reminds you when they're out of date.
+
+**When you start a project:** type the **Site ZIP code** (the address where the work is). You can also add or change it later on the project page.
+
+**Getting the rates (the first time, and each January and July):**
+1. When rates are due, a yellow **Sales tax update** bar appears on the Overview page. Click it, or go to **Settings → Sales tax by ZIP code**. It lists the states you need.
+2. In Safari or Chrome, search for **Avalara free sales tax rate tables**. Open Avalara's page.
+3. Choose a state and download its file. It's free; Avalara may ask for your name and email the first time.
+4. Repeat for each state the app listed. The files go to your **Downloads** folder and their names end in **.csv**. Don't open or change them.
+5. In the app, under **Settings → Sales tax by ZIP code**, open **Import rate files**, click **Choose files**, and pick all the files. Hold **Command** to select more than one.
+6. If any tax profiles are now behind, click **Apply new rates**.
+
+**On a proposal:** under **Tax profile**, the app shows the rate for the project's ZIP code. Click **Use this ZIP's rate** to apply it. Proposals and invoices you've already issued keep the rate they were issued with.
+
+**Good to know:**
+- A few ZIP codes cross city or county lines, and the app warns you when that applies. For a big purchase, confirm the rate for the exact street address.
+- Which items are taxable (design fees, furniture, installation) differs by state. Ask your accountant once per state.
+
 ### Deleting test or mistaken records
 
 - **An estimate:**

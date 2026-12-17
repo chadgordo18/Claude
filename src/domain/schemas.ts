@@ -213,5 +213,7 @@ export const projectSchema = z.object({
   location: text(300),
   facilityType: text(120),
   complexity: z.enum(COMPLEXITY_LEVELS),
+  /** The site's ZIP code, used for the sales-tax rate. */
+  siteZip: z.string().trim().regex(/^\d{5}$/, "Enter a 5-digit ZIP code.").nullable().optional(),
   intake: intakeSchema,
 });

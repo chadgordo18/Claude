@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { formatCents, parseCents } from "@domain/money";
 import { api } from "../api";
+import { ProjectZip } from "./SalesTax";
 import type { Session } from "../App";
 import { Tabs } from "../kit";
 import { Badge, Empty, ErrorBanner, go, Loading, Modal, PageHeader, STATUS_TONE, toast, toastError, useLoad, useQuery } from "../ui";
@@ -67,7 +68,7 @@ function NewProject({ onClose }: { onClose: () => void }) {
   const clients = useLoad<any[]>(() => api("/api/clients"), []);
   const [clientId, setClientId] = useState("");
   const [addClient, setAddClient] = useState(false);
-  const [f, setF] = useState({ name: "", location: "", facilityType: "", complexity: "standard" });
+  const [f, setF] = useState({ name: "", location: "", siteZip: "", facilityType: "", complexity: "standard" });
   const [i, setI] = useState(EMPTY_INTAKE);
   const [busy, setBusy] = useState(false);
   const save = async (e: React.FormEvent) => {
@@ -77,7 +78,7 @@ function NewProject({ onClose }: { onClose: () => void }) {
       const num = (s: string) => (s.trim() ? Number(s.replace(/,/g, "")) : null);
       const r = await api<{ id: string }>("/api/projects", {
         body: {
-          clientId, ...f,
+          clientId, ...f, siteZip: f.siteZip || null,
           intake: {
             existingVsNew: i.existingVsNew, squareFootage: num(i.squareFootage), roomCount: num(i.roomCount),
             budgetCents: i.budget.trim() ? parseCents(i.budget) : null, targetOpening: i.targetOpening || null, desiredCompletion: i.desiredCompletion || null,
@@ -117,6 +118,10 @@ function NewProject({ onClose }: { onClose: () => void }) {
         </div>
         <div className="col-span-2"><label className="label" htmlFor="p-name">Project name *</label><input id="p-name" className="field" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
         <div><label className="label" htmlFor="p-loc">Location</label><input id="p-loc" className="field" value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} placeholder="City, State" /></div>
+        <div>
+          <label className="label" htmlFor="p-zip">Site ZIP code</label>
+          <input id="p-zip" className="field num" inputMode="numeric" maxLength={5} pattern="\d{5}" title="5-digit ZIP code" value={f.siteZip} onChange={(e) => setF({ ...f, siteZip: e.target.value.replace(/\D/g, "") })} placeholder="Used for sales tax" />
+        </div>
         <div><label className="label" htmlFor="p-fac">Facility type</label><input id="p-fac" className="field" value={f.facilityType} onChange={(e) => setF({ ...f, facilityType: e.target.value })} /></div>
         <div>
           <label className="label" htmlFor="p-cond">Existing or new</label>
@@ -339,6 +344,7 @@ export function ProjectPage({ id, session }: { id: string; session: Session }) {
                   <dd className="text-ink-2">{v}</dd>
                 </div>
               ))}
+            <ProjectZip projectId={p.id} zip={p.site_zip ?? null} onSaved={reload} />
           </dl>
           {session.membership?.canSeeCosts && <p className="mt-3 text-xs text-ink-2">Intake answers are labelled as client-provided, not verified.</p>}
         </aside>
