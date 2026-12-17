@@ -49,6 +49,8 @@ export interface Session {
   userId: string | null;
   membership: { orgId: string; role: string; displayName: string; canSeeCosts: boolean; isOwner: boolean; isStaff: boolean; canManageDesign: boolean } | null;
   sandbox: boolean;
+  /** Private single-owner app on this computer. */
+  local?: boolean;
   sandboxUsers: { id: string; name: string; role: string }[];
 }
 
@@ -102,7 +104,7 @@ export function App() {
     }
     switch (route[0]) {
       case "overview": return <OverviewPage session={s} />;
-      case "clients": return <ClientsPage />;
+      case "clients": return <ClientsPage session={s} />;
       case "projects": return route[1] ? <ProjectPage id={route[1]} session={s} /> : <ProjectsPage />;
       case "estimates": return <EstimatesPage />;
       case "version": return <EstimateEditor versionId={route[1] ?? ""} session={s} key={route[1]} />;

@@ -38,6 +38,8 @@ import { registerInsights } from "./routes/insights";
 import { registerProcurement } from "./routes/procurement";
 import { SANDBOX_USERS } from "./sandbox";
 import { memoryFileStore, type FileStore } from "./work";
+import * as cleanup from "./cleanup";
+import { setupLocalStudio } from "./local";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const uuidParam = (v: string | undefined) => {
@@ -45,7 +47,7 @@ const uuidParam = (v: string | undefined) => {
   return v;
 };
 
-export function buildApi(db: Db, opts: { sandbox: boolean; files?: FileStore }) {
+export function buildApi(db: Db, opts: { sandbox: boolean; files?: FileStore; local?: boolean }) {
   const r = new Router();
   registerOperations(r, db, opts.files ?? memoryFileStore());
   registerProcurement(r, db);
@@ -71,6 +73,7 @@ export function buildApi(db: Db, opts: { sandbox: boolean; files?: FileStore }) 
       userId: c.userId,
       membership: m,
       sandbox: opts.sandbox,
+      local: !!opts.local,
       sandboxUsers: opts.sandbox ? Object.values(SANDBOX_USERS).map((u) => ({ id: u.id, name: u.name, role: u.role })) : [],
     };
   });
@@ -296,6 +299,21 @@ export function buildApi(db: Db, opts: { sandbox: boolean; files?: FileStore }) 
       return { project: p, estimates, approvedRooms: rooms, approvedScope: contract };
     });
   });
+
+  /* ───────── Deleting mistakes and test records (financial history is always kept) ───────── */
+  r.get("/api/projects/:id/deletable", (c) => cleanup.projectDeletability(db, user(c), c.params.id ?? ""));
+  r.delete("/api/projects/:id", (c) => cleanup.deleteProject(db, user(c), c.params.id ?? ""));
+  r.delete("/api/estimates/:id", (c) => cleanup.deleteEstimate(db, user(c), c.params.id ?? ""));
+  r.delete("/api/clients/:id", (c) => cleanup.deleteClient(db, user(c), c.params.id ?? ""));
+  if (opts.local) {
+    // Private Mac mode only. The app backs everything up each time it opens, so this can be undone.
+    r.post("/api/local/erase-everything", async (c) => {
+      const b = (await c.body()) as { confirm?: unknown } | null;
+      const out = await cleanup.eraseEverything(db, user(c), b?.confirm);
+      await setupLocalStudio(db);
+      return out;
+    });
+  }
 
   r.patch("/api/projects/:id", async (c) => {
     await member(c);

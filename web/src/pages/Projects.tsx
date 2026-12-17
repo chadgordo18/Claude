@@ -14,12 +14,20 @@ function RedirectTo({ path }: { path: string }) {
 }
 
 export function ProjectsPage() {
-  const { data, error, reload } = useLoad<any[]>(() => api("/api/projects"), []);
+  const { data: all, error, reload } = useLoad<any[]>(() => api("/api/projects"), []);
   const [open, setOpen] = useState(false);
+  const [showCancelled, setShowCancelled] = useState(false);
   if (error) return <ErrorBanner error={error} retry={reload} />;
+  const cancelled = (all ?? []).filter((p) => p.status === "cancelled").length;
+  const data = all && (showCancelled ? all : all.filter((p) => p.status !== "cancelled"));
   return (
     <>
       <PageHeader eyebrow="Work" title="Projects">
+        {cancelled > 0 && (
+          <label className="flex items-center gap-2 text-sm text-ink-2">
+            <input type="checkbox" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} /> Show cancelled ({cancelled})
+          </label>
+        )}
         <button className="btn-primary" onClick={() => setOpen(true)}>New project</button>
       </PageHeader>
       {!data ? (
@@ -163,6 +171,47 @@ export function ProjectPage({ id, session }: { id: string; session: Session }) {
   if (!data) return <Loading />;
   const p = data.project;
   const intake = p.intake ?? {};
+  const isOwner = !!session.membership?.isOwner;
+  const canDeleteEstimates = !!(session.membership?.canManageDesign || session.membership?.canSeeCosts);
+  const setStatus = async (status: string, msg: string) => {
+    try {
+      await api(`/api/projects/${id}`, { method: "PATCH", body: { status } });
+      toast(msg);
+      reload();
+    } catch (e) {
+      toastError(e);
+    }
+  };
+  const cancelProject = () => {
+    if (window.confirm(`Cancel "${p.name}"? It moves out of your project list. Everything recorded is kept, and you can reopen it later.`)) void setStatus("cancelled", "Project cancelled");
+  };
+  const deleteProject = async () => {
+    try {
+      const d = await api<{ canDelete: boolean; keep: string[] }>(`/api/projects/${id}/deletable`);
+      if (!d.canDelete) {
+        if (window.confirm(`"${p.name}" can't be deleted because it has ${d.keep.join(", ")}, which must be kept for your records.\n\nCancel the project instead? It moves out of the way and nothing is lost.`)) {
+          await setStatus("cancelled", "Project cancelled");
+        }
+        return;
+      }
+      if (!window.confirm(`Delete "${p.name}" and its draft estimates? This can't be undone (except by restoring a backup).`)) return;
+      await api(`/api/projects/${id}`, { method: "DELETE" });
+      toast("Project deleted");
+      go("projects");
+    } catch (e) {
+      toastError(e);
+    }
+  };
+  const deleteEstimate = async (e: any) => {
+    if (!window.confirm(`Delete the estimate "${e.title}" (${e.number})? This can't be undone (except by restoring a backup).`)) return;
+    try {
+      await api(`/api/estimates/${e.id}`, { method: "DELETE" });
+      toast("Estimate deleted");
+      reload();
+    } catch (err) {
+      toastError(err);
+    }
+  };
   const create = async (kind: "proposal" | "preliminary") => {
     setBusy(true);
     try {
@@ -177,9 +226,20 @@ export function ProjectPage({ id, session }: { id: string; session: Session }) {
     <>
       <PageHeader eyebrow={p.client_name} title={p.name}>
         <Badge tone={STATUS_TONE[p.status]}>{p.status}</Badge>
-        <button className="btn" disabled={busy} onClick={() => create("preliminary")}>Preliminary estimate</button>
-        <button className="btn-primary" disabled={busy} onClick={() => create("proposal")}>New proposal</button>
+        {p.status === "cancelled" ? (
+          isOwner && <button className="btn" onClick={() => void setStatus(data.approvedScope.length ? "active" : "estimating", "Project reopened")}>Reopen project</button>
+        ) : (
+          <>
+            <button className="btn" disabled={busy} onClick={() => create("preliminary")}>Preliminary estimate</button>
+            <button className="btn-primary" disabled={busy} onClick={() => create("proposal")}>New proposal</button>
+          </>
+        )}
+        {isOwner && p.status !== "cancelled" && <button className="btn-ghost" onClick={cancelProject}>Cancel project</button>}
+        {isOwner && <button className="btn-ghost text-alert" onClick={() => void deleteProject()}>Delete project</button>}
       </PageHeader>
+      {p.status === "cancelled" && (
+        <p className="mb-4 rounded-md bg-sage-light/60 p-3 text-sm text-ink-2">This project is cancelled. Its records are kept; reopen it to work on it again.</p>
+      )}
       <Tabs
         base={`projects/${id}`}
         active={tab}
@@ -216,7 +276,12 @@ export function ProjectPage({ id, session }: { id: string; session: Session }) {
                       <div className="font-medium">{e.title}</div>
                       <div className="text-xs text-ink-2">{e.number} · {e.kind}</div>
                     </div>
-                    <button className="btn-ghost" onClick={() => setDup(e.id)}>Duplicate to project…</button>
+                    <span className="flex items-center gap-1">
+                      <button className="btn-ghost" onClick={() => setDup(e.id)}>Duplicate to project…</button>
+                      {canDeleteEstimates && (e.versions ?? []).every((v: any) => v.status === "draft") && (
+                        <button className="btn-ghost text-alert" onClick={() => void deleteEstimate(e)}>Delete</button>
+                      )}
+                    </span>
                   </div>
                   <ul className="mt-3 divide-y divide-sage-light text-sm">
                     {(e.versions ?? []).map((v: any) => (

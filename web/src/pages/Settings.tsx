@@ -15,7 +15,7 @@ interface Catalog {
   taxProfiles: TaxProfile[];
 }
 
-import { AgreementReview, Automations, BillingSettings } from "./SettingsExtra";
+import { AgreementReview, Automations, BillingSettings, StartFresh } from "./SettingsExtra";
 
 export function SettingsPage({ session }: { session: Session }) {
   const { data, error, reload } = useLoad<Catalog>(() => api("/api/catalog"), []);
@@ -34,6 +34,7 @@ export function SettingsPage({ session }: { session: Session }) {
         <BillingSettings finance={finance} />
         {finance && <Automations session={session} />}
         <AgreementReview session={session} />
+        <StartFresh session={session} />
       </div>
     </>
   );

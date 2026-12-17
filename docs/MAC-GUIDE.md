@@ -109,6 +109,19 @@ Your information from just before the restore isn't deleted. It's kept in **Docu
 
 The app is for you, the owner. Contractor and staff roles are for the online version (see section 8).
 
+### Deleting test or mistaken records
+
+- **An estimate:**
+  - Open it and click **Delete estimate** (next to "← Project").
+  - Or open the project and click **Delete** beside the estimate.
+- **A project:** open it and click **Delete project** at the top right.
+- **A client:** go to **Clients** and click **Delete** on their row. A client can be deleted once it has no projects.
+- **Everything at once:** if you've been testing, go to **Settings → Start fresh**, type **ERASE**, and click **Erase everything**. You get an empty studio. The backup made when you opened the app today can undo it.
+
+**Some things are kept on purpose.** An issued proposal, an invoice, a payment, logged time or a purchase order is a financial record, so the app won't delete it. If you try to delete a project that has one, it offers to **cancel** the project instead:
+- A cancelled project disappears from your Projects list. Tick **Show cancelled** to see it again.
+- Nothing is lost, and **Reopen project** brings it back.
+
 ---
 
 ## 7. If something goes wrong

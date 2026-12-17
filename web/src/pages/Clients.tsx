@@ -1,11 +1,23 @@
 import { useState } from "react";
 import { api } from "../api";
+import type { Session } from "../App";
 import { Empty, ErrorBanner, Loading, Modal, PageHeader, toast, toastError, useLoad } from "../ui";
 
-export function ClientsPage() {
+export function ClientsPage({ session }: { session: Session }) {
+  const isOwner = !!session.membership?.isOwner;
   const { data, error, reload } = useLoad<any[]>(() => api("/api/clients"), []);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  const removeClient = async (c: { id: string; name: string }) => {
+    if (!window.confirm(`Delete the client "${c.name}"? This can't be undone (except by restoring a backup).`)) return;
+    try {
+      await api(`/api/clients/${c.id}`, { method: "DELETE" });
+      toast("Client deleted");
+      reload();
+    } catch (e) {
+      toastError(e);
+    }
+  };
   if (error) return <ErrorBanner error={error} retry={reload} />;
   const rows = (data ?? []).filter((c) => `${c.name} ${c.business_name}`.toLowerCase().includes(q.toLowerCase()));
   return (
@@ -27,6 +39,7 @@ export function ClientsPage() {
                 <th className="px-4 py-2.5">Facility</th>
                 <th className="px-4 py-2.5">Primary contact</th>
                 <th className="px-4 py-2.5 text-right">Projects</th>
+                {isOwner && <th className="px-4 py-2.5"><span className="sr-only">Actions</span></th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-sage-light">
@@ -39,6 +52,15 @@ export function ClientsPage() {
                   <td className="px-4 py-2.5 text-ink-2">{c.facility_type || c.industry || "—"}</td>
                   <td className="px-4 py-2.5 text-ink-2">{c.contact ? `${c.contact.name}${c.contact.email ? ` · ${c.contact.email}` : ""}` : "—"}</td>
                   <td className="num px-4 py-2.5 text-right">{c.project_count}</td>
+                  {isOwner && (
+                    <td className="px-4 py-2.5 text-right">
+                      {Number(c.project_count) === 0 ? (
+                        <button className="btn-ghost text-xs text-alert" onClick={() => removeClient(c)}>Delete</button>
+                      ) : (
+                        <span className="text-xs text-ink-2" title="Delete or cancel this client's projects first">—</span>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

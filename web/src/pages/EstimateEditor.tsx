@@ -254,6 +254,21 @@ export function EstimateEditor({ versionId, session }: { versionId: string; sess
           </button>
         )}
         {version.validUntil && <span>Valid until {version.validUntil.slice(0, 10)}</span>}
+        {editable && version.versionNumber === 1 && (m.canManageDesign || m.canSeeCosts) && (
+          <button
+            className="btn-ghost text-alert"
+            onClick={() => {
+              if (!window.confirm(`Delete this estimate (${version.number})? This can't be undone (except by restoring a backup).`)) return;
+              dirty.current = false;
+              void act(async () => {
+                await api(`/api/estimates/${version.estimateId}`, { method: "DELETE" });
+                go(`projects/${version.projectId}`);
+              }, "Estimate deleted");
+            }}
+          >
+            Delete estimate
+          </button>
+        )}
         {!editable && <span className="text-amber">This revision is {version.status} and locked. Changes require a new revision{version.status === "accepted" ? " or a change order" : ""}.</span>}
       </div>
       {saveError && <ErrorBanner error={`Not saved: ${saveError}`} retry={() => ((dirty.current = true), void flush())} />}

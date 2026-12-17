@@ -121,3 +121,32 @@ export function AgreementReview({ session }: { session: Session }) {
     </Section>
   );
 }
+
+/** Private Mac app only: wipe test data and start with an empty studio. */
+export function StartFresh({ session }: { session: Session }) {
+  const [text, setText] = useState("");
+  const { busy, run } = useAction();
+  if (!session.local || !session.membership?.isOwner) return null;
+  const erase = () =>
+    run(async () => {
+      await api("/api/local/erase-everything", { body: { confirm: text } });
+      toast("Everything was erased. Your studio is empty and ready.");
+      window.location.hash = "#/";
+      window.location.reload();
+    });
+  return (
+    <Section
+      title="Start fresh"
+      note="Erases every client, project, estimate, invoice and setting you've entered, and gives you an empty studio. Use it to clear out test data before real use. A backup was saved when you opened the app today, so this can be undone with Restore a backup."
+    >
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label="Type ERASE to confirm">
+          <input className="field w-40" value={text} onChange={(e) => setText(e.target.value)} aria-label="Type ERASE to confirm" />
+        </Field>
+        <button className="btn text-alert" disabled={busy || text !== "ERASE"} onClick={erase}>
+          Erase everything
+        </button>
+      </div>
+    </Section>
+  );
+}
